@@ -5,43 +5,32 @@ Component({
       type: Boolean,
       value: false,
     },
+    bubbleSmall: {
+      type: Boolean,
+      value: false,
+    },
     pet: {
       type: Object,
       value: {
         name: '小糯米',
-        stage: 'egg',
         hunger: 80,
         mood: 85,
         energy: 90,
         health: 95,
-        level: 1,
-        exp: 0,
         actionState: 'normal',
       },
       observer(newVal) {
         if (!newVal || !this._isReady) return
-        const toSet = {}
         const state = newVal.actionState || 'normal'
         if (state !== this.data.actionState) {
-          toSet.actionState = state
+          this.setData({ actionState: state })
           this._updateEmotionEffects(state)
-        }
-        if (newVal.stage) {
-          const names = { egg: '萌宠蛋', baby: '幼崽期', youth: '成长期', adult: '完全体' }
-          const sName = names[newVal.stage] || '幼崽期'
-          if (sName !== this.data.stageName) {
-            toSet.stageName = sName
-          }
-        }
-        if (Object.keys(toSet).length > 0) {
-          this.setData(toSet)
         }
       }
     }
   },
 
   data: {
-    stageName: '萌宠蛋',
     actionState: 'normal', // happy | sad | surprise | normal | expectant | sleepy | sick
     idleIndex: 0, // 0: 安静呼吸, 1: 好奇歪头, 2: 开心摇尾
     isBlinking: false,
@@ -75,10 +64,8 @@ Component({
       this._isReady = true
       if (this.data.pet) {
         const pet = this.data.pet
-        const names = { egg: '萌宠蛋', baby: '幼崽期', youth: '成长期', adult: '完全体' }
         this.setData({
-          actionState: pet.actionState || 'normal',
-          stageName: names[pet.stage] || '萌宠蛋'
+          actionState: pet.actionState || 'normal'
         })
         this._updateEmotionEffects(pet.actionState || 'normal')
       }
@@ -117,7 +104,7 @@ Component({
         // 互动或照料中的情绪由 actionState 接管，避免待机动作抢占表情。
         const pet = this.data.pet || {}
         if ((this.data.actionState === 'normal' || this.data.actionState === 'expectant') &&
-          pet.stage !== 'egg' && pet.health >= 60 && !this.data.isTapped) {
+          pet.health >= 60 && !this.data.isTapped) {
           const nextIdle = (this.data.idleIndex + 1) % 3
           this.setData({ idleIndex: nextIdle })
         }
@@ -165,6 +152,41 @@ Component({
       }, duration)
     },
 
+    // 4.1 按宠物当前状态挑选对白（优先级从高到低，未命中返回空串）
+    _pickStateQuote(pet) {
+      const p = pet || {}
+      const hour = new Date().getHours()
+      const pools = [
+        { hit: p.health < 60, lines: [
+          '呜呜… 我有点不舒服，抱抱我好不好',
+          '头好晕，需要主人的治愈魔法'
+        ] },
+        { hit: p.hunger < 40, lines: [
+          '肚子咕咕叫啦，想吃小肉干…',
+          '闻到了吗？是零食的味道！'
+        ] },
+        { hit: p.cleanliness < 40, lines: [
+          '毛都打结啦，想洗香香~',
+          '灰扑扑的，快帮我洗个澡吧'
+        ] },
+        { hit: p.energy < 30, lines: [
+          '困困… 眼皮要打架啦 zZ',
+          '玩累了，想钻进小被窝'
+        ] },
+        { hit: p.mood < 40, lines: [
+          '今天有点闷闷的，陪陪我嘛',
+          '尾巴都摇不动了，要抱抱'
+        ] },
+        { hit: hour >= 23 || hour < 6, lines: [
+          '这么晚还不睡呀？我先打个小呼噜'
+        ] }
+      ]
+      const matched = pools.find(item => item.hit)
+      if (!matched) return ''
+      const { lines } = matched
+      return lines[Math.floor(Math.random() * lines.length)]
+    },
+
     // 5. 点击小狗（支持双击判定）
     onPetTap() {
       const now = Date.now()
@@ -196,7 +218,8 @@ Component({
         '汪！是不是要带我去吃好吃的呀？',
         '歪头看着你：今天你们有想对方吗？'
       ]
-      const pick = quotes[Math.floor(Math.random() * quotes.length)]
+      const stateQuote = this._pickStateQuote(this.data.pet)
+      const pick = stateQuote || quotes[Math.floor(Math.random() * quotes.length)]
       this.showBubble(pick, 1800)
 
       // 通知父组件触发即时互动保存
@@ -233,11 +256,6 @@ Component({
         this.setData({ showHeartFx: true, actionState: 'happy' })
         this._scheduleFx(() => this.setData({ showHeartFx: false }), 1000)
       }
-    },
-
-    // 7. 点击状态胶囊打开养成互动弹窗
-    openPetModal() {
-      this.triggerEvent('openmanage', {})
     },
 
     _clearAllTimers() {

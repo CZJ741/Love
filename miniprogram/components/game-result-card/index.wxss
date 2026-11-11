@@ -1,0 +1,83 @@
+.gr-card {
+  background: linear-gradient(135deg, #FFFFFF 0%, #FFF6F8 100%);
+  border: 2rpx solid #FFDCE5;
+  border-radius: 28rpx;
+  padding: 28rpx 24rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 8rpx 24rpx rgba(244, 143, 177, 0.14);
+}
+.gr-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gr-emoji {
+  font-size: 40rpx;
+  margin-right: 12rpx;
+}
+.gr-headline {
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #5A4636;
+}
+.gr-score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 14rpx;
+}
+.gr-score-text {
+  font-size: 24rpx;
+  color: #7A604D;
+  font-weight: 700;
+}
+.gr-score-komi {
+  font-size: 20rpx;
+  color: #A89282;
+  margin-left: 12rpx;
+}
+.gr-series {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12rpx;
+}
+.gr-series-item {
+  font-size: 22rpx;
+  color: #7A604D;
+  font-weight: 600;
+}
+.gr-series-dot {
+  font-size: 22rpx;
+  color: #D9C8BC;
+  margin: 0 10rpx;
+}
+.gr-series-streak {
+  font-size: 20rpx;
+  color: #E65100;
+  background: #FFF3E0;
+  border-radius: 12rpx;
+  padding: 2rpx 12rpx;
+  margin-left: 14rpx;
+  font-weight: 700;
+}
+.gr-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 24rpx;
+  gap: 16rpx;
+}
+.gr-btn {
+  flex: 1;
+  text-align: center;
+  padding: 20rpx 0;
+  border-radius: 20rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+.gr-btn-restart {
+  background: linear-gradient(135deg, #F48FB1 0%, #EC407A 100%);
+  color: #FFFFFF;
+  box-shadow: 0 6rpx 16rpx rgba(236, 64, 122, 0.28);
+}

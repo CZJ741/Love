@@ -51,277 +51,38 @@
   border-right: 10rpx solid transparent;
   border-top: 10rpx solid #FFCDD2;
 }
+/* 小号气泡：用于被整体放大（scale）的萌宠页舞台，抵消放大后的视觉尺寸 */
+.bubble-sm {
+  /* 字号/行高必须设在容器上，否则行内 text 的行框会被父级继承字号撑高 */
+  font-size: 15rpx;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6rpx 14rpx;
+  border-radius: 14rpx 14rpx 3rpx 14rpx;
+  border-width: 1.5rpx;
+  box-shadow: 0 4rpx 12rpx rgba(244, 143, 177, 0.22);
+  max-width: none; /* 单行不换行，宽度随文本自适应 */
+  white-space: nowrap;
+}
+.bubble-sm .bubble-content {
+  font-size: 15rpx;
+  line-height: 1;
+}
+.bubble-sm .bubble-arrow {
+  bottom: -7rpx;
+  right: 22rpx;
+  border-left-width: 7rpx;
+  border-right-width: 7rpx;
+  border-top-width: 7rpx;
+}
 .bubble-pop {
   animation: bubblePopAnim 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
 }
 @keyframes bubblePopAnim {
   0% { transform: scale(0.6); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
-}
-
-/* 顶部微型状态药丸 */
-.pet-stats-pill {
-  position: absolute;
-  top: 10rpx;
-  left: 20rpx;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1.5rpx solid #FFE0B2;
-  border-radius: 24rpx;
-  padding: 6rpx 16rpx;
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  box-shadow: 0 2rpx 8rpx rgba(191, 166, 154, 0.15);
-  backdrop-filter: blur(4px);
-  z-index: 15;
-}
-.pet-level-tag {
-  font-size: 18rpx;
-  font-weight: 800;
-  color: #E65100;
-}
-.pet-stat-item {
-  display: flex;
-  align-items: center;
-  gap: 4rpx;
-}
-.psi-icon {
-  font-size: 18rpx;
-  line-height: 1;
-}
-.psi-bar {
-  width: 44rpx;
-  height: 8rpx;
-  background: #EEEEEE;
-  border-radius: 4rpx;
-  overflow: hidden;
-}
-.psi-fill {
-  height: 100%;
-  border-radius: 4rpx;
-  transition: width 0.3s ease;
-}
-.psi-fill.hunger {
-  background: linear-gradient(90deg, #FFB74D, #FFA726);
-}
-.psi-fill.mood {
-  background: linear-gradient(90deg, #F48FB1, #E91E63);
-}
-.psi-fill.health {
-  background: linear-gradient(90deg, #81C784, #4CAF50);
-}
-.pet-stage-tag {
-  font-size: 18rpx;
-  font-weight: 800;
-  color: #D81B60;
-  background: #FFF0F3;
-  padding: 2rpx 8rpx;
-  border-radius: 8rpx;
-}
-
-/* ================= 阶段一：萌宠蛋 (Live2D Egg) ================= */
-.live2d-egg {
-  position: relative;
-  width: 120rpx;
-  height: 140rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  cursor: pointer;
-  transform-origin: bottom center;
-}
-.egg-halo {
-  position: absolute;
-  top: 10rpx;
-  width: 100rpx;
-  height: 120rpx;
-  border-radius: 50% 50% 45% 45%;
-  background: radial-gradient(circle, rgba(255, 224, 178, 0.6) 0%, rgba(255, 255, 255, 0) 70%);
-  filter: blur(4rpx);
-  animation: eggGlow 2.5s infinite alternate;
-}
-@keyframes eggGlow {
-  0% { transform: scale(0.95); opacity: 0.4; }
-  100% { transform: scale(1.1); opacity: 0.9; }
-}
-.egg-shadow {
-  position: absolute;
-  bottom: -4rpx;
-  width: 80rpx;
-  height: 16rpx;
-  border-radius: 50%;
-  background: rgba(141, 110, 99, 0.18);
-  filter: blur(2rpx);
-}
-.egg-shell {
-  position: relative;
-  width: 88rpx;
-  height: 112rpx;
-  background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #FFF3E0 50%, #FFE0B2 100%);
-  border-radius: 50% 50% 45% 45%;
-  border: 3rpx solid #FFB74D;
-  box-shadow: 0 4rpx 14rpx rgba(255, 167, 38, 0.25);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  animation: eggBreathe 3s ease-in-out infinite alternate;
-}
-@keyframes eggBreathe {
-  0% { transform: translateY(0) scale(1, 1); }
-  100% { transform: translateY(-4rpx) scale(0.98, 1.02); }
-}
-.egg-wobble {
-  animation: eggWobbleAnim 0.4s ease-in-out;
-}
-@keyframes eggWobbleAnim {
-  0% { transform: rotate(0); }
-  25% { transform: rotate(-12deg); }
-  50% { transform: rotate(12deg); }
-  75% { transform: rotate(-6deg); }
-  100% { transform: rotate(0); }
-}
-.egg-spot {
-  position: absolute;
-  border-radius: 50%;
-  background: #FFCC80;
-  opacity: 0.6;
-}
-.spot-1 { width: 22rpx; height: 16rpx; top: 24rpx; left: 14rpx; }
-.spot-2 { width: 16rpx; height: 22rpx; bottom: 20rpx; right: 14rpx; }
-.egg-heart-pattern {
-  font-size: 26rpx;
-  opacity: 0.85;
-}
-.egg-crack {
-  position: absolute;
-  width: 2rpx;
-  background: #E65100;
-}
-.crack-1 { height: 24rpx; top: 18rpx; right: 28rpx; transform: rotate(25deg); }
-.crack-2 { height: 32rpx; bottom: 22rpx; left: 24rpx; transform: rotate(-35deg); }
-
-/* ================= 阶段二至四差异化外观特征深度优化 ================= */
-/* 幼崽期 (baby)：奶萌娇小，大眼睛萌芽胎毛与可爱小奶嘴围兜 */
-.stage-baby {
-  transform: scale(0.8);
-}
-.baby-sprout {
-  position: absolute;
-  top: -18rpx;
-  font-size: 24rpx;
-  z-index: 10;
-  animation: sproutSway 2s ease-in-out infinite alternate;
-}
-@keyframes sproutSway {
-  0% { transform: rotate(-10deg); }
-  100% { transform: rotate(10deg); }
-}
-.baby-bib {
-  position: absolute;
-  top: 4rpx;
-  width: 48rpx;
-  height: 28rpx;
-  background: #FFF9C4;
-  border: 2rpx solid #FBC02D;
-  border-radius: 0 0 24rpx 24rpx;
-  box-shadow: 0 2rpx 6rpx rgba(251, 192, 45, 0.25);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 8;
-}
-.bib-deco {
-  font-size: 16rpx;
-  line-height: 1;
-}
-
-/* 成长期 (youth)：少年元气柯基柴犬，阳光红蓝项圈与可爱斜挎小书包 */
-.stage-youth {
-  transform: scale(1);
-}
-.youth-adorn {
-  width: 100%;
-  height: 100%;
-  position: relative;
-}
-.youth-bag {
-  position: absolute;
-  right: 2rpx;
-  bottom: 8rpx;
-  z-index: 8;
-}
-.bag-icon {
-  font-size: 20rpx;
-}
-
-/* 完全体 (adult)：尊贵荣耀又治愈，微风轻拂小羽翼与金黄王冠 */
-.stage-adult {
-  transform: scale(1.18);
-}
-.adult-crown {
-  position: absolute;
-  top: -24rpx;
-  font-size: 28rpx;
-  z-index: 12;
-  filter: drop-shadow(0 2rpx 6rpx rgba(255, 179, 0, 0.4));
-  animation: crownFloat 2s ease-in-out infinite alternate;
-}
-@keyframes crownFloat {
-  0% { transform: translateY(0); }
-  100% { transform: translateY(-4rpx); }
-}
-.adult-adorn {
-  width: 100%;
-  height: 100%;
-  position: relative;
-}
-.adult-cape {
-  position: absolute;
-  top: -2rpx;
-  width: 100%;
-  height: 14rpx;
-  background: linear-gradient(90deg, #BA68C8, #7E57C2);
-  border-radius: 6rpx;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  box-shadow: 0 2rpx 8rpx rgba(126, 87, 194, 0.35);
-  z-index: 8;
-}
-.adult-star {
-  font-size: 16rpx;
-  line-height: 1;
-}
-.adult-wing {
-  position: absolute;
-  top: 6rpx;
-  width: 22rpx;
-  height: 30rpx;
-  background: radial-gradient(circle, #FFFFFF 60%, #E1F5FE 100%);
-  border: 1.5rpx solid #B3E5FC;
-  border-radius: 50% 50% 20% 20%;
-  box-shadow: 0 2rpx 6rpx rgba(179, 229, 252, 0.6);
-  z-index: 1;
-}
-.wing-left {
-  left: -12rpx;
-  transform: rotate(-30deg);
-  animation: wingFlapLeft 1.2s ease-in-out infinite alternate;
-}
-.wing-right {
-  right: -12rpx;
-  transform: rotate(30deg);
-  animation: wingFlapRight 1.2s ease-in-out infinite alternate;
-}
-@keyframes wingFlapLeft {
-  0% { transform: rotate(-25deg); }
-  100% { transform: rotate(-40deg) translateY(-2rpx); }
-}
-@keyframes wingFlapRight {
-  0% { transform: rotate(25deg); }
-  100% { transform: rotate(40deg) translateY(-2rpx); }
 }
 
 /* 病态/虚弱状态表现（健康度 < 60 时触发） */
@@ -510,27 +271,6 @@
   position: absolute;
   bottom: -4rpx;
 }
-/* 项圈与铃铛 */
-.dog-collar {
-  position: absolute;
-  top: 0;
-  width: 100%;
-  height: 10rpx;
-  background: #FF5252;
-  border-radius: 4rpx;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-.dog-bell {
-  width: 14rpx;
-  height: 14rpx;
-  background: #FFD54F;
-  border: 1.5rpx solid #FFA000;
-  border-radius: 50%;
-  box-shadow: 0 2rpx 4rpx rgba(255, 160, 0, 0.4);
-}
-
 /* 前爪 */
 .dog-paws {
   position: absolute;
@@ -598,72 +338,6 @@
   overflow: hidden;
 }
 
-/* 头顶焦糖斑纹特征 */
-.dog-patch {
-  position: absolute;
-  top: -2rpx;
-  right: 12rpx;
-  width: 38rpx;
-  height: 38rpx;
-  background: #E8B98A;
-  border-radius: 50%;
-  z-index: 1;
-}
-
-/* 眉毛 */
-.dog-eyebrows {
-  position: absolute;
-  top: 20rpx;
-  width: 70rpx;
-  display: flex;
-  justify-content: space-between;
-  z-index: 3;
-}
-.eyebrow {
-  width: 12rpx;
-  height: 4rpx;
-  background: #9E7449;
-  border-radius: 2rpx;
-  transition: all 0.2s ease;
-}
-
-/* ================= 阶段差异化微表情与细节 ================= */
-/* 幼崽期：眼睛更大更水汪汪，腮红更粉扑扑 */
-.stage-baby .eye {
-  width: 18rpx;
-  height: 20rpx;
-}
-.stage-baby .eye-shine {
-  width: 8rpx;
-  height: 8rpx;
-}
-.stage-baby .dog-blush {
-  width: 22rpx;
-  height: 12rpx;
-  background: #FF5252;
-  opacity: 0.7;
-}
-
-/* 成长期：阳光机灵，耳朵更挺拔，尾巴更欢快 */
-.stage-youth .dog-ear {
-  transform: rotate(-10deg);
-}
-.stage-youth .ear-right {
-  transform: rotate(10deg);
-}
-
-/* 完全体：眼神深邃灵动，披风与微光羽翼，体态华丽尊贵 */
-.stage-adult .dog-head {
-  border-color: #C28549;
-  box-shadow: 0 4rpx 14rpx rgba(186, 104, 200, 0.18), inset 0 -4rpx 10rpx rgba(214, 156, 101, 0.2);
-}
-.stage-adult .dog-eyes {
-  top: 28rpx;
-}
-.stage-adult .dog-body {
-  border-color: #C28549;
-}
-
 /* 眼睛与眼神系统 */
 .dog-eyes {
   position: absolute;
@@ -683,14 +357,6 @@
   align-items: flex-start;
   justify-content: flex-end;
   transition: all 0.15s ease;
-}
-.eye-shine {
-  width: 6rpx;
-  height: 6rpx;
-  background: #FFFFFF;
-  border-radius: 50%;
-  margin-top: 2rpx;
-  margin-right: 2rpx;
 }
 /* 开心眯眼月牙笑容（隐藏/显示切换） */
 .eye-happy-crescent {
@@ -917,8 +583,6 @@
 
 /* 2. 委屈难过 (sad) - 饥饿、被冷落 */
 .action-sad .dog-head-wrap { transform: translateY(6rpx) rotate(-3deg); }
-.action-sad .eyebrow { transform: rotate(-25deg); }
-.action-sad .eyebrow.eb-right { transform: rotate(25deg); }
 .action-sad .ear-left { transform: rotate(5deg); }
 .action-sad .ear-right { transform: rotate(-5deg); }
 .action-sad .dog-tail { transform: rotate(-10deg) !important; animation: none !important; }
@@ -937,7 +601,6 @@
 /* 5. 撒娇期待 (expectant) - 等待摸摸互动 */
 .action-expectant .dog-head-wrap { transform: rotate(-10deg); }
 .action-expectant .dog-tongue { display: block; }
-.action-expectant .eye-shine { width: 8rpx; height: 8rpx; }
 .action-expectant .dog-tail { animation: wagFast 0.4s infinite alternate !important; }
 
 /* 6. 困倦疲惫 (sleepy) - 深夜或体力低 */
@@ -948,10 +611,6 @@
 .action-sleepy .dog-tail { animation: wagSoft 3s infinite alternate !important; }
 /* Reference redesign: a grey-and-white, folded-ear chibi puppy. */
 .live2d-dog { width: 168rpx; height: 150rpx; flex-shrink: 0; }
-.live2d-egg { flex-shrink: 0; }
-.live2d-dog.stage-baby { transform: scale(0.94); }
-.live2d-dog.stage-youth { transform: scale(1); }
-.live2d-dog.stage-adult { transform: scale(1.06); }
 .dog-head-wrap { top: 17rpx; width: 162rpx; height: 100rpx; }
 .live2d-dog .dog-head {
   width: 144rpx; height: 100rpx; box-sizing: border-box;

@@ -1,0 +1,93 @@
+<view class="qz-page">
+  <view class="qz-nav">
+    <view class="qz-back" bindtap="onBack"><text class="qz-back-arrow">‹</text><text>大厅</text></view>
+    <text class="qz-title">{{meta.emoji}} {{meta.title}}</text>
+    <view class="qz-nav-slot"></view>
+  </view>
+
+  <game-player-bar
+    meta="{{meta}}"
+    me="{{me}}"
+    partner="{{partner}}"
+    my-role="{{myRole}}"
+    is-my-turn="{{!submitted}}"
+    is-finished="{{bothAnswered}}"
+    request="{{request}}"
+    status-text="{{statusText}}"
+    bind:accept="onAcceptRequest"
+    bind:reject="onRejectRequest"
+    bind:cancel="onCancelRequest"
+  />
+
+  <!-- 作答中 -->
+  <block wx:if="{{!bothAnswered && questions.length}}">
+    <view class="qz-progress">
+      <view class="qz-dots">
+        <view
+          wx:for="{{questions}}"
+          wx:key="id"
+          class="qz-dot {{index === currentIndex ? 'qz-dot-active' : ''}} {{stepAnswers[index] >= 0 ? 'qz-dot-done' : ''}}"
+          data-index="{{index}}"
+          bindtap="onJumpQuestion"
+        ></view>
+      </view>
+      <text class="qz-count">{{answeredCount}} / {{questions.length}}</text>
+    </view>
+
+    <view class="qz-card">
+      <text class="qz-question">{{questions[currentIndex].question}}</text>
+      <view class="qz-options">
+        <view
+          wx:for="{{questions[currentIndex].options}}"
+          wx:for-item="option"
+          wx:for-index="oi"
+          wx:key="*this"
+          class="qz-option {{stepAnswers[currentIndex] === oi ? 'qz-option-active' : ''}}"
+          data-qindex="{{currentIndex}}"
+          data-oindex="{{oi}}"
+          bindtap="onAnswer"
+        >
+          <text class="qz-option-index">{{optionLabels[oi]}}</text>
+          <text class="qz-option-text">{{option}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{submitted}}" class="qz-waiting">
+      <text>已提交，等 TA 作答后一起揭晓</text>
+    </view>
+    <view wx:else class="qz-actions">
+      <view class="qz-btn qz-btn-main {{answeredCount === questions.length ? '' : 'qz-btn-disabled'}}" bindtap="onSubmit">
+        {{answeredCount === questions.length ? '提交答案' : '还有 ' + (questions.length - answeredCount) + ' 题'}}
+      </view>
+    </view>
+  </block>
+
+  <!-- 结果揭晓 -->
+  <block wx:if="{{bothAnswered && result}}">
+    <view class="qz-result">
+      <text class="qz-result-emoji">{{resultEmoji}}</text>
+      <text class="qz-result-percent">{{result.percent}}%</text>
+      <text class="qz-result-text">{{resultText}}</text>
+      <text class="qz-result-sub">{{result.matched}} / {{result.total}} 题一致</text>
+    </view>
+
+    <view class="qz-detail">
+      <view wx:for="{{detail}}" wx:key="id" class="qz-detail-item">
+        <text class="qz-detail-q">{{item.question}}</text>
+        <view class="qz-detail-row">
+          <text class="qz-detail-a {{item.same ? 'qz-same' : ''}}">我 · {{item.myText}}</text>
+          <text class="qz-detail-a {{item.same ? 'qz-same' : ''}}">TA · {{item.partnerText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="qz-actions">
+      <view class="qz-btn qz-btn-main" bindtap="onRestart">再来一轮</view>
+    </view>
+  </block>
+
+  <view wx:if="{{!bothAnswered && submitted}}" class="qz-actions">
+    <view class="qz-btn qz-btn-ghost" bindtap="onRestart">重新出一轮</view>
+  </view>
+</view>

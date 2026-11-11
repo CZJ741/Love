@@ -55,12 +55,27 @@ function seedRoom(roomUsers) {
   mergeUsers(roomUsers)
 }
 
+// 头像归一化：云函数返回的是可直接访问的临时链接（avatarFileId 为原始 fileID），
+// 而前端直接读库/watch 拿到的是 cloud:// fileID——后者不能覆盖前者，否则头像会变空白。
+function normalizeUser(u, prev) {
+  if (!u || typeof u.avatar !== 'string') return u
+  if (u.avatar.indexOf('cloud://') !== 0) return u // 已是链接或 emoji，直接用
+
+  const fileId = u.avatar
+  const prevResolved = prev && prev.avatarFileId === fileId &&
+    typeof prev.avatar === 'string' && prev.avatar.indexOf('cloud://') !== 0
+
+  return { ...u, avatarFileId: fileId, avatar: prevResolved ? prev.avatar : fileId }
+}
+
 // 合并用户表（以 openid 去重）：保留已存在但前端读权限看不到的成员，
 // 避免权限过滤后的「只读到自己」覆盖掉播种进来的对方数据。
 function mergeUsers(list) {
   const map = {}
   users.forEach(u => { if (u && u.openid) map[u.openid] = u })
-  ;(list || []).forEach(u => { if (u && u.openid) map[u.openid] = u })
+  ;(list || []).forEach(u => {
+    if (u && u.openid) map[u.openid] = normalizeUser(u, map[u.openid])
+  })
   users = Object.keys(map).map(k => map[k])
   saveProfile()
   emit('users', users)
@@ -200,6 +215,24 @@ function pauseWatches() {
   console.log('[realtime] watches paused (app onHide)')
 }
 
+// 重新换取头像临时链接：临时链接约 2 小时过期，回到前台/冷启动时刷新一次，
+// 避免长时间挂后台后对方头像变空白。失败时静默降级（保留旧链接）。
+function refreshAvatarUrls() {
+  if (!roomId) return Promise.resolve()
+  return require('./api').call('login', { roomId })
+    .then(data => {
+      if (!data) return
+      if (data.me) {
+        const save = Object.assign({}, data.me)
+        delete save.password
+        wx.setStorageSync('myProfile', save)
+      }
+      seedRoom(data.room)
+      if (data.roomDoc) roomDoc = data.roomDoc
+    })
+    .catch(e => console.error('[realtime] refreshAvatarUrls', e))
+}
+
 // 切前台恢复长连接（自动重连并同步最新快照）
 function resumeWatches() {
   if (!isPaused) return
@@ -207,6 +240,7 @@ function resumeWatches() {
   if (!roomId) return
   console.log('[realtime] watches resumed (app onShow)')
   startWatches()
+  refreshAvatarUrls()
   fetchOnce().catch(err => console.error('[realtime] resume fetchOnce err:', err))
   heartbeat(true)
 }

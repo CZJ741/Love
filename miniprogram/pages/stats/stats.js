@@ -149,7 +149,9 @@ Page({
     const payload = {}
     const nick = (editNickname || '').trim()
     if (nick) payload.nickname = nick
-    if (selectedAvatar && selectedAvatar !== me.avatar) payload.avatar = selectedAvatar
+    // me.avatar 已是临时链接，比较/提交都要用原始 fileID
+    const curAvatarId = me.avatarFileId || me.avatar
+    if (selectedAvatar && selectedAvatar !== curAvatarId) payload.avatar = selectedAvatar
     if (!Object.keys(payload).length) {
       return wx.showToast({ title: '没有需要修改的内容', icon: 'none' })
     }

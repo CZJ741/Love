@@ -11,24 +11,9 @@
     <view class="room-back-wall">
       <view class="wall-panel panel-left"></view><view class="wall-panel panel-right"></view><view class="baseboard"></view>
       <view class="room-window" wx:if="{{currentScene === 'living'}}"><view class="window-glass"><view class="window-sun"></view><view class="window-cloud"></view><view class="window-mullion-v"></view><view class="window-mullion-h"></view></view><view class="window-sill"></view></view>
-      <view class="wall-art" wx:if="{{pet.slots.wall && visibleSlots.wall}}">
-        <view wx:if="{{pet.slots.wall === 'furn_wall_lights'}}" class="string-lights">✨ ✨ ✨ ✨</view>
-        <view wx:elif="{{pet.slots.wall === 'furn_wall_frame'}}" class="photo-frame"><view class="photo-art">💞</view></view>
-        <view wx:elif="{{pet.slots.wall === 'furn_wall_clock'}}" class="wall-clock"><view class="clock-face"><view class="clock-hand"></view></view></view>
-      </view>
-      <view class="window-item" wx:if="{{pet.slots.window && visibleSlots.window}}">
-        <view wx:if="{{pet.slots.window === 'furn_win_sunflower'}}" class="plant"><view class="sunflower-head">🌻</view><view class="plant-stem"></view><view class="plant-leaves">🌿</view><view class="plant-pot"></view></view>
-        <view wx:elif="{{pet.slots.window === 'furn_win_cherry'}}" class="wind-chime"><view class="chime-top">🎐</view><view class="chime-strings">│ │ │</view><view class="chime-bells">🔔 🔔 🔔</view></view>
-        <view wx:elif="{{pet.slots.window === 'furn_win_catgrass'}}" class="plant mint"><view class="mint-leaves">🌱</view><view class="plant-stem"></view><view class="plant-pot"></view></view>
-      </view>
     </view>
     <view class="room-floor"></view>
-    <view class="floor-rug {{pet.slots.rug || ''}}"><view class="rug-pattern"></view></view>
-    <view class="room-facility {{pet.slots.facility}}" wx:if="{{pet.slots.facility && visibleSlots.facility}}">
-      <view wx:if="{{pet.slots.facility === 'furn_fac_feeder'}}" class="feeder"><view class="feeder-bowl"><view class="food-pile"></view></view><view class="feeder-base"></view></view>
-      <view wx:elif="{{pet.slots.facility === 'furn_fac_fountain'}}" class="fountain"><view class="water-stream"></view><view class="fountain-bowl"></view><view class="fountain-base"></view></view>
-      <view wx:elif="{{pet.slots.facility === 'furn_fac_robot'}}" class="robot"><view class="robot-antenna"></view><view class="robot-head"><view class="robot-eye"></view><view class="robot-eye"></view></view><view class="robot-body"></view></view>
-    </view>
+    <view class="floor-rug"><view class="rug-pattern"></view></view>
     <block wx:for="{{sceneItems}}" wx:key="id">
       <view class="fixed-item fixed-{{item.kind}} pos-{{item.position}} item-{{item.id}} {{selectedFurnitureId === item.id ? 'selected' : ''}} {{item.owned ? '' : 'locked'}} {{item.cooling ? 'cooling' : ''}}"
         data-id="{{item.id}}" catchtap="onTapFurniture">
@@ -45,7 +30,7 @@
     </block>
     <!-- 核心角色：Live2D 宠物舞台 -->
     <view class="center-pet-wrap" catchtap="onTapPet">
-      <live2d-pet id="live2d-stage-pet" compactMode="{{true}}" pet="{{pet}}" bind:interact="onPetLive2DInteract" />
+      <live2d-pet id="live2d-stage-pet" compactMode="{{true}}" bubbleSmall="{{true}}" pet="{{pet}}" bind:interact="onPetLive2DInteract" />
     </view>
   </view>
 
@@ -118,54 +103,117 @@
       </view>
     </view>
 
-    <!-- 满足条件时显示进化提示 -->
-    <view wx:if="{{canEvolve && !pet.evolveRequested}}" class="evolve-dock-bar">
-      <button class="btn-dock-evolve" bindtap="requestEvolve">✨ 发起进化</button>
-    </view>
-    <view wx:elif="{{isWaitingPartnerConfirm}}" class="evolve-dock-bar">
-      <button class="btn-dock-evolve confirm" bindtap="confirmEvolve">🎉 确认共同见证进化</button>
-    </view>
   </view>
 
   <!-- 3. 功能弹窗 -->
 
-  <!-- 萌宠小游戏 -->
+  <!-- 萌宠小游戏：第三人称接金币 -->
   <view wx:if="{{activeModal === 'game'}}" class="modal-mask" catchtap="closeModal">
     <view class="modal-card game-card" catchtap="noop">
-      <view class="modal-header">
-        <view class="mh-title">萌宠接金币大冒险</view>
+      <view class="modal-header game-header">
+        <view class="mh-title">萌宠接金币</view>
         <view class="mh-close" bindtap="closeModal">×</view>
       </view>
 
-      <view class="game-view-area" catchtouchmove="onGameTouchMove">
-        <view class="game-top-bar">
-          <text class="gtb-score">得分：{{gameScore}}</text>
-          <text class="gtb-coins">今日金币：{{pet.todayCoins || 0}}/{{dailyCoinLimit}}</text>
+      <view class="game-view-area {{gameShake ? 'is-shaking' : ''}}">
+        <!-- 第三人称平面 2D 远景 -->
+        <view class="game-sky"></view>
+        <view class="game-cloud gc-1"></view>
+        <view class="game-cloud gc-2"></view>
+        <view class="game-hill hill-far"></view>
+        <view class="game-hill hill-near"></view>
+        <view class="game-ground">
+          <view class="ground-line gl-1"></view>
+          <view class="ground-line gl-2"></view>
+          <view class="ground-line gl-3"></view>
         </view>
 
-  <!-- 掉落物 -->
+        <!-- HUD -->
+        <view class="game-hud">
+          <view class="hud-row">
+            <view class="hud-hearts">
+              <text wx:for="{{heartSlots}}" wx:key="*this" class="hud-heart {{index < gameHearts ? 'on' : 'off'}}">❤️</text>
+            </view>
+            <view class="hud-time">{{gameTimeLeft}}s</view>
+          </view>
+          <view class="hud-progress">
+            <view class="hud-progress-inner {{gameTimePct < 25 ? 'is-low' : ''}}" style="width: {{gameTimePct}}%;"></view>
+          </view>
+          <view class="hud-row hud-row-bottom">
+            <view class="hud-score">得分 {{gameScore}}</view>
+            <view wx:if="{{gameCombo >= 3}}" class="hud-combo">×{{gameMultiplier}} · {{gameCombo}} 连</view>
+          </view>
+        </view>
+
+        <!-- 掉落物 -->
         <block wx:for="{{gameItems}}" wx:key="id">
-          <view class="falling-item" style="left: {{item.x}}%; top: {{item.y}}%;">
-            <text class="item-emoji">{{item.emoji}}</text>
+          <view class="falling-item item-{{item.type}}" style="left: {{item.x}}%; top: {{item.y}}%;">
+            <view class="item-shadow"></view>
+            <text class="item-emoji" style="transform: rotate({{item.rotation}}deg);">{{item.emoji}}</text>
           </view>
         </block>
 
-        <!-- 底部可移动接取托盘 -->
-        <view class="catcher-pet" style="left: {{catcherX}}%;">
-          <text class="catcher-avatar">🐶</text>
+        <!-- 得分 / 受击浮字 -->
+        <block wx:for="{{gameFloats}}" wx:key="id">
+          <view class="game-float float-{{item.kind}}" style="left: {{item.x}}%; top: {{item.y}}%;">{{item.text}}</view>
+        </block>
+
+        <!-- 宠物主角：背影第三人称 -->
+        <view class="game-pet {{gamePetClass}}" style="left: {{gamePetX}}%;">
+          <view class="game-pet-shadow"></view>
+          <view class="game-pet-facing">
+            <view class="game-pet-body">
+              <view class="gp-tail"></view>
+              <view class="gp-leg gp-leg-l"></view>
+              <view class="gp-leg gp-leg-r"></view>
+              <view class="gp-torso"></view>
+              <view class="gp-collar"></view>
+              <view class="gp-bell">🔔</view>
+              <view class="gp-ear gp-ear-l"></view>
+              <view class="gp-ear gp-ear-r"></view>
+              <view class="gp-head"></view>
+            </view>
+          </view>
+          <view class="game-pet-name">{{pet.name}}</view>
         </view>
 
-        <!-- 游戏开始前或结束后的提示 -->
+        <!-- 独立触控层：只负责拖动操控，避免吞掉弹层按钮点击 -->
+        <view class="game-touch-layer"
+          catchtouchstart="onGameTouchStart"
+          catchtouchmove="onGameTouchMove"
+          catchtouchend="onGameTouchEnd"
+          catchtouchcancel="onGameTouchEnd"></view>
+
+        <!-- 开始 / 暂停 / 结算 -->
         <view wx:if="{{!gameRunning}}" class="game-overlay">
-          <block wx:if="{{gameGameOver && earnedCoinsResult}}">
-            <view class="go-title">冒险完成！</view>
-            <view class="go-sub">获得金币：{{earnedCoinsResult.earnedCoins}} 🪙</view>
+          <block wx:if="{{gamePaused}}">
+            <view class="go-title">已暂停</view>
+            <view class="go-sub">{{pet.name}} 在原地等你</view>
+            <button class="btn-start-game" bindtap="resumeMiniGame">继续游戏</button>
+          </block>
+          <block wx:elif="{{gameGameOver && earnedCoinsResult}}">
+            <view class="go-title">{{gameOverReason === 'hearts' ? '爱心耗尽' : '时间到！'}}</view>
+            <view class="go-score">{{gameResult.score}}</view>
+            <view class="go-stats">最高连击 ×{{gameResult.maxCombo}} · 接住 {{gameResult.caught}}</view>
+            <view class="go-coins">获得 {{earnedCoinsResult.earnedCoins}} 🪙</view>
             <view wx:if="{{earnedCoinsResult.isExhausted}}" class="go-warn">⚠️ 体力已耗尽，产生了疲劳惩罚</view>
+            <view class="go-sub">今日还可获得 {{earnedCoinsResult.dailyRemaining}} 金币</view>
             <button class="btn-start-game" bindtap="startMiniGame">再玩一局</button>
           </block>
+          <block wx:elif="{{gameGameOver && gameSettleFailed}}">
+            <view class="go-title">结算失败</view>
+            <view class="go-sub">网络开小差了，再试一次</view>
+            <button class="btn-start-game" bindtap="retrySettle">重新结算</button>
+          </block>
+          <block wx:elif="{{gameGameOver}}">
+            <view class="go-title">冒险结束</view>
+            <view class="go-sub">正在结算金币…</view>
+          </block>
           <block wx:else>
-            <view class="go-title">左右滑动接住金币与食物！</view>
-            <view class="go-sub">注意躲开炸弹，每次游戏会消耗少量体力与清洁度</view>
+            <view class="go-title">陪{{pet.name}}接金币</view>
+            <view class="go-sub">60 秒 · 3 颗爱心</view>
+            <view class="go-hint">按住屏幕左右拖动，接住金币与小食，躲开炸弹</view>
+            <view wx:if="{{pet.energy < 10}}" class="go-warn">体力偏低，本局会消耗健康</view>
             <button class="btn-start-game" bindtap="startMiniGame">开始游戏</button>
           </block>
         </view>
@@ -258,7 +306,7 @@
     </view>
   </view>
 
-  <!-- 开发者测试面板：长按顶部宠物名字打开 -->
+  <!-- 开发者测试面板：长按右侧足迹按钮打开 -->
   <view wx:if="{{showDevModal}}" class="modal-mask" catchtap="toggleDevModal">
     <view class="modal-card dev-modal-sheet" catchtap="noop">
       <view class="modal-header">
@@ -266,19 +314,10 @@
         <view class="mh-close" bindtap="toggleDevModal">×</view>
       </view>
       <scroll-view scroll-y class="sheet-scroll">
-        <view class="dev-section-title">快速切换成长阶段</view>
-        <view class="dev-btn-group">
-          <button class="dev-btn" data-stage="egg" bindtap="devSwitchStage">🥚 阶段一 · 萌宠蛋</button>
-          <button class="dev-btn" data-stage="baby" bindtap="devSwitchStage">🐾 阶段二 · 幼崽期</button>
-          <button class="dev-btn" data-stage="youth" bindtap="devSwitchStage">🐕 阶段三 · 成长期</button>
-          <button class="dev-btn" data-stage="adult" bindtap="devSwitchStage">👑 阶段四 · 完全体</button>
-        </view>
-
         <view class="dev-section-title">快速注入资产与状态</view>
         <view class="dev-btn-group">
           <button class="dev-btn ok" bindtap="devAddCoins">🪙 充值 +500 金币</button>
           <button class="dev-btn ok" bindtap="devFullRecovery">💖 全部状态恢复</button>
-          <button class="dev-btn ok" bindtap="devMaxExp">✨ 经验拉满（可进化）</button>
           <button class="dev-btn warn" bindtap="devMakeSick">🤒 设为虚弱生病</button>
           <button class="dev-btn warn" bindtap="devMakeHungry">🍖 设为极度饥饿</button>
         </view>

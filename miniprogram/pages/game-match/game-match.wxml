@@ -1,0 +1,58 @@
+<view class="mc-page">
+  <view class="mc-nav">
+    <view class="mc-back" bindtap="onBack"><text class="mc-back-arrow">‹</text><text>大厅</text></view>
+    <text class="mc-title">{{meta.emoji}} {{meta.title}}</text>
+    <view class="mc-nav-slot"></view>
+  </view>
+
+  <game-player-bar
+    meta="{{meta}}"
+    me="{{me}}"
+    partner="{{partner}}"
+    my-role="{{myRole}}"
+    is-my-turn="{{isMyTurn}}"
+    is-finished="{{isFinished}}"
+    result="{{result}}"
+    request="{{request}}"
+    status-text="{{statusText}}"
+    my-score="{{myScore}}"
+    partner-score="{{partnerScore}}"
+    bind:accept="onAcceptRequest"
+    bind:reject="onRejectRequest"
+    bind:cancel="onCancelRequest"
+  />
+
+  <view class="mc-board">
+    <view
+      wx:for="{{cards}}"
+      wx:key="index"
+      class="mc-card {{item.matched ? 'mc-card-matched' : ''}} {{item.open ? 'mc-card-open mc-card-' + (item.mine ? 'mine' : 'theirs') : ''}}"
+      data-index="{{item.index}}"
+      bindtap="onCardTap"
+    >
+      <text wx:if="{{item.symbol}}" class="mc-symbol">{{item.symbol}}</text>
+      <text wx:else class="mc-back-emoji">💗</text>
+    </view>
+  </view>
+
+  <view wx:if="{{lastEvent}}" class="mc-event">{{lastEvent}}</view>
+
+  <game-result-card
+    wx:if="{{isFinished}}"
+    result="{{result}}"
+    series="{{series}}"
+    my-role="{{myRole}}"
+    game-type="match"
+    headline="{{cardHeadline}}"
+    emoji="{{cardEmoji}}"
+    my-wins="{{cardMyWins}}"
+    partner-wins="{{cardPartnerWins}}"
+    show-series="{{cardShowSeries}}"
+    streak-text="{{cardStreakText}}"
+    bind:restart="onRestart"
+  />
+
+  <view wx:if="{{!isFinished && isPlaying}}" class="mc-actions">
+    <view class="mc-btn mc-btn-ghost" bindtap="onResign">认输</view>
+  </view>
+</view>

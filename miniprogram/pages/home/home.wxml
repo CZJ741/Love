@@ -115,7 +115,6 @@
         pet="{{petData}}"
         bindinteract="onPetInteract"
         binddoubletap="goPetPage"
-        bindopenmanage="goPetPage"
       />
     </view>
   </view>
@@ -240,9 +239,9 @@
       <view class="gle-text">
         <view class="gle-title-row">
           <text class="gle-title">双人游戏大厅</text>
-          <text class="gle-tag">经典对弈</text>
+          <text wx:if="{{gameTurnCount > 0}}" class="gle-badge">{{gameTurnCount}} 步待走</text>
         </view>
-        <text class="gle-desc">五子棋 · 围棋 · 中国象棋 · 国际象棋</text>
+        <text class="gle-desc">五子棋 · 围棋 · 翻牌配对 · 默契问答</text>
       </view>
     </view>
     <view class="gle-right">
@@ -360,8 +359,8 @@
         <text class="srb-tag">🎯 本次决定吃：</text>
         <view class="srb-val">
           <text class="srb-name">{{wheelResult.name}}</text>
+          <text wx:if="{{wheelResultBy}}" class="srb-by">{{wheelResultBy}}</text>
         </view>
-        <view class="srb-again-tip">不满意？可点击中心按钮直接再抽一次哦~</view>
       </view>
       <view class="spin-hint-box" wx:else>
         <text class="shb-text">点击中间「开始抽奖」，让转盘帮你选择今天的美味吧！</text>
@@ -413,76 +412,4 @@
     </view>
   </view>
 
-  <!-- ====== QQ宠物式桌宠养成与互动弹窗 ====== -->
-  <view wx:if="{{showPetModal}}" class="mask" bindtap="closePetModal">
-    <view class="pet-manage-modal" catchtap="noop">
-      <view class="pmm-header">
-        <view class="pmm-title">🐶 {{petData.name || '小糯米'}}的爱心小窝</view>
-        <view class="pmm-close" bindtap="closePetModal">✕</view>
-      </view>
-
-      <!-- 宠物等级与属性三维卡片 -->
-      <view class="pmm-status-card">
-        <view class="pmm-level-row">
-          <text class="pmm-level">Lv.{{petData.level || 1}} 萌宠宝贝</text>
-          <text class="pmm-exp">成长值: {{petData.exp || 0}}/100</text>
-        </view>
-        <view class="pmm-stat-row">
-          <view class="pmm-stat-item">
-            <text class="psi-name">🍖 饱食度</text>
-            <view class="pmm-bar"><view class="pmm-bar-inner hunger" style="width: {{petData.hunger || 0}}%;"></view></view>
-            <text class="psi-val">{{petData.hunger || 0}}/100</text>
-          </view>
-          <view class="pmm-stat-item">
-            <text class="psi-name">💖 心情值</text>
-            <view class="pmm-bar"><view class="pmm-bar-inner mood" style="width: {{petData.mood || 0}}%;"></view></view>
-            <text class="psi-val">{{petData.mood || 0}}/100</text>
-          </view>
-          <view class="pmm-stat-item">
-            <text class="psi-name">⚡ 体力值</text>
-            <view class="pmm-bar"><view class="pmm-bar-inner energy" style="width: {{petData.energy || 0}}%;"></view></view>
-            <text class="psi-val">{{petData.energy || 0}}/100</text>
-          </view>
-        </view>
-        <view class="pmm-recent-log">
-          <text class="prl-icon">🐾</text>
-          <text class="prl-text">{{petData.lastActionText || '小狗正乖巧地待在你们身边'}}</text>
-        </view>
-      </view>
-
-      <!-- 6大核心养成互动操作盘 -->
-      <view class="pmm-actions-grid">
-        <view class="pmm-action-btn" data-act="feed" bindtap="doPetAction">
-          <view class="pab-icon-box box-feed">🍖</view>
-          <text class="pab-title">投喂肉干</text>
-          <text class="pab-desc">饱食+25 心情+10</text>
-        </view>
-        <view class="pmm-action-btn" data-act="pet" bindtap="doPetAction">
-          <view class="pab-icon-box box-pet">🤗</view>
-          <text class="pab-title">温柔摸摸</text>
-          <text class="pab-desc">心情+18 撒娇期待</text>
-        </view>
-        <view class="pmm-action-btn" data-act="play" bindtap="doPetAction">
-          <view class="pab-icon-box box-play">🎾</view>
-          <text class="pab-title">飞盘玩耍</text>
-          <text class="pab-desc">心情+25 消耗体力</text>
-        </view>
-        <view class="pmm-action-btn" data-act="gift" bindtap="doPetAction">
-          <view class="pab-icon-box box-gift">🎁</view>
-          <text class="pab-title">赠送礼盒</text>
-          <text class="pab-desc">心情+30 惊喜转圈</text>
-        </view>
-        <view class="pmm-action-btn" data-act="sleep" bindtap="doPetAction">
-          <view class="pab-icon-box box-sleep">💤</view>
-          <text class="pab-title">抱去睡觉</text>
-          <text class="pab-desc">体力+40 甜甜美梦</text>
-        </view>
-        <view class="pmm-action-btn" bindtap="promptRenamePet">
-          <view class="pab-icon-box box-rename">✏️</view>
-          <text class="pab-title">修改名字</text>
-          <text class="pab-desc">专属爱称</text>
-        </view>
-      </view>
-    </view>
-  </view>
 </view>

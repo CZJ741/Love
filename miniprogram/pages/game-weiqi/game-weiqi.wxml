@@ -1,0 +1,86 @@
+<view class="gb-page">
+  <view class="gb-nav">
+    <view class="gb-back" bindtap="onBack"><text class="gb-back-arrow">‹</text><text>大厅</text></view>
+    <text class="gb-title">{{meta.emoji}} {{meta.title}}</text>
+    <view class="gb-nav-slot" bindtap="toggleSizePicker"><text class="gb-size-btn">{{boardSize}} 路</text></view>
+  </view>
+
+  <game-player-bar
+    meta="{{meta}}"
+    me="{{me}}"
+    partner="{{partner}}"
+    my-role="{{myRole}}"
+    my-color="{{myColor}}"
+    is-my-turn="{{isMyTurn}}"
+    is-finished="{{isFinished}}"
+    result="{{result}}"
+    request="{{request}}"
+    status-text="{{statusText}}"
+    bind:accept="onAcceptRequest"
+    bind:reject="onRejectRequest"
+    bind:cancel="onCancelRequest"
+  />
+
+  <view wx:if="{{!isFinished}}" class="gb-turn {{isMyTurn ? 'gb-turn-mine' : ''}}">
+    <text>{{isMyTurn ? '轮到你落子' : '等 TA 落子'}}</text>
+    <text class="gb-captures">提子 {{myCaptures}}</text>
+  </view>
+
+  <view class="gb-board-wrap">
+    <view class="gb-board gb-board-{{boardSize}}">
+      <view class="gb-grid">
+        <view wx:for="{{gridLines}}" wx:key="id" class="{{item.cls}}" style="{{item.style}}"></view>
+        <view wx:for="{{starPoints}}" wx:key="id" class="gb-star" style="{{item.style}}"></view>
+        <view
+          wx:for="{{displayBoard}}"
+          wx:key="id"
+          class="gb-point"
+          style="{{item.style}}"
+          data-r="{{item.r}}"
+          data-c="{{item.c}}"
+          bindtap="onCellTap"
+        >
+          <view wx:if="{{item.value !== 0}}" class="gb-stone {{item.value === 1 ? 'gb-stone-black' : 'gb-stone-white'}} {{item.isLast ? 'gb-stone-last' : ''}}"></view>
+          <view wx:if="{{cursor && cursor.r === item.r && cursor.c === item.c && item.value === 0}}" class="gb-cursor"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{showSizePicker}}" class="gb-size-panel">
+    <view
+      wx:for="{{sizes}}"
+      wx:key="*this"
+      class="gb-size-option {{boardSize === item ? 'gb-size-active' : ''}}"
+      data-size="{{item}}"
+      bindtap="onSelectSize"
+    >{{item}} 路</view>
+  </view>
+
+  <view wx:if="{{pendingCell}}" class="gb-pending" bindtap="undoPending">
+    <text>即将落子 · 点此撤回</text>
+  </view>
+
+  <game-result-card
+    wx:if="{{isFinished}}"
+    result="{{result}}"
+    series="{{series}}"
+    my-role="{{myRole}}"
+    game-type="weiqi"
+    headline="{{cardHeadline}}"
+    emoji="{{cardEmoji}}"
+    my-wins="{{cardMyWins}}"
+    partner-wins="{{cardPartnerWins}}"
+    show-series="{{cardShowSeries}}"
+    streak-text="{{cardStreakText}}"
+    final-score="{{finalScore}}"
+    bind:restart="onRestart"
+  />
+
+  <view class="gb-actions">
+    <view wx:if="{{!isFinished && isMyTurn && isPlaying}}" class="gb-btn gb-btn-ghost" bindtap="onPass">停一手</view>
+    <view wx:if="{{!isFinished && canUndo}}" class="gb-btn gb-btn-ghost" bindtap="onUndoRequest">悔棋</view>
+    <view wx:if="{{!isFinished && isPlaying}}" class="gb-btn gb-btn-ghost" bindtap="onResign">认输</view>
+    <view wx:if="{{isFinished}}" class="gb-btn gb-btn-main" bindtap="onRestart">再来一局</view>
+  </view>
+</view>

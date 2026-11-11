@@ -20,6 +20,21 @@ function addDays(d, n) {
   return r
 }
 
+// 统一将 createdAt 转为毫秒时间戳，兼容 Date / 毫秒 / 秒级 / ISO 字符串 / 云数据库特殊格式
+function parseTs(v) {
+  if (!v) return 0
+  if (v instanceof Date) return v.getTime()
+  if (typeof v === 'number') return v < 1e12 ? v * 1000 : v
+  if (typeof v === 'string') { const d = new Date(v); if (!isNaN(d.getTime())) return d.getTime() }
+  if (v.$date) return parseTs(v.$date)
+  return 0
+}
+
+function parseDate(v) {
+  const ts = parseTs(v)
+  return ts ? new Date(ts) : new Date()
+}
+
 // 积分流水时间展示
 function formatTxTime(ts) {
   if (!ts) return ''
@@ -57,4 +72,4 @@ function greeting() {
   return { main: '晚上好', sub: '辛苦了，好好歇歇吧' }              // 18:00 - 24:00
 }
 
-module.exports = { pad, dateStr, timeStr, addDays, formatTxTime, typeMeta, greeting, isCloudFile }
+module.exports = { pad, dateStr, timeStr, addDays, parseTs, parseDate, formatTxTime, typeMeta, greeting, isCloudFile }

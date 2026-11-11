@@ -1,0 +1,229 @@
+.qz-page {
+  padding: 24rpx 20rpx 60rpx;
+  background-color: #FFEBED;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.qz-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+  padding: 0 8rpx;
+}
+.qz-back {
+  display: flex;
+  align-items: center;
+  color: #7A604D;
+  font-size: 24rpx;
+  font-weight: 600;
+  width: 140rpx;
+}
+.qz-back-arrow {
+  font-size: 40rpx;
+  line-height: 1;
+  margin-right: 4rpx;
+  color: #F48FB1;
+  font-weight: bold;
+}
+.qz-title {
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #5A4636;
+}
+.qz-nav-slot {
+  width: 140rpx;
+}
+
+.qz-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+  padding: 0 6rpx;
+}
+.qz-dots {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+.qz-dot {
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 50%;
+  background: rgba(244, 143, 177, 0.28);
+  transition: all 0.2s ease;
+}
+.qz-dot-done {
+  background: #F48FB1;
+}
+.qz-dot-active {
+  width: 36rpx;
+  border-radius: 9rpx;
+  background: #EC407A;
+}
+.qz-count {
+  font-size: 22rpx;
+  color: #A89282;
+  font-weight: 600;
+}
+
+.qz-card {
+  background: #FFFFFF;
+  border-radius: 28rpx;
+  padding: 32rpx 28rpx;
+  box-shadow: 0 6rpx 20rpx rgba(191, 166, 154, 0.14);
+  border: 2rpx solid rgba(255, 235, 237, 0.9);
+  margin-bottom: 20rpx;
+}
+.qz-question {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 800;
+  color: #5A4636;
+  line-height: 1.5;
+  margin-bottom: 26rpx;
+}
+.qz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+.qz-option {
+  display: flex;
+  align-items: center;
+  padding: 22rpx 22rpx;
+  border-radius: 20rpx;
+  background: #FFF7F9;
+  border: 2rpx solid #FBE4EB;
+  transition: all 0.15s ease;
+}
+.qz-option:active {
+  transform: scale(0.985);
+}
+.qz-option-active {
+  background: #FCE4EC;
+  border-color: #F48FB1;
+  box-shadow: 0 4rpx 12rpx rgba(244, 143, 177, 0.24);
+}
+.qz-option-index {
+  font-size: 22rpx;
+  font-weight: 800;
+  color: #EC407A;
+  margin-right: 16rpx;
+}
+.qz-option-text {
+  font-size: 27rpx;
+  color: #5A4636;
+  font-weight: 600;
+}
+
+.qz-waiting {
+  text-align: center;
+  font-size: 24rpx;
+  color: #7A604D;
+  background: #FFF8E1;
+  border: 2rpx solid #FFE082;
+  border-radius: 18rpx;
+  padding: 22rpx 0;
+  margin-bottom: 20rpx;
+  font-weight: 600;
+}
+
+.qz-actions {
+  margin-top: 8rpx;
+}
+.qz-btn {
+  text-align: center;
+  border-radius: 22rpx;
+  padding: 24rpx 0;
+  font-size: 28rpx;
+  font-weight: 800;
+}
+.qz-btn-main {
+  background: linear-gradient(135deg, #F48FB1 0%, #EC407A 100%);
+  color: #FFFFFF;
+  box-shadow: 0 6rpx 18rpx rgba(236, 64, 122, 0.28);
+}
+.qz-btn-disabled {
+  opacity: 0.55;
+  box-shadow: none;
+}
+.qz-btn-ghost {
+  background: rgba(255, 255, 255, 0.9);
+  color: #7A604D;
+  border: 2rpx solid #F2DCE3;
+}
+
+.qz-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: linear-gradient(135deg, #FFFFFF 0%, #FFF3F6 100%);
+  border: 2rpx solid #FFDCE5;
+  border-radius: 28rpx;
+  padding: 36rpx 24rpx 30rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 8rpx 24rpx rgba(244, 143, 177, 0.14);
+}
+.qz-result-emoji {
+  font-size: 56rpx;
+}
+.qz-result-percent {
+  font-size: 64rpx;
+  font-weight: 900;
+  color: #EC407A;
+  line-height: 1.2;
+  margin-top: 6rpx;
+}
+.qz-result-text {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: #5A4636;
+  margin-top: 8rpx;
+}
+.qz-result-sub {
+  font-size: 22rpx;
+  color: #A89282;
+  margin-top: 8rpx;
+}
+
+.qz-detail {
+  background: #FFFFFF;
+  border-radius: 24rpx;
+  padding: 8rpx 24rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 4rpx 14rpx rgba(191, 166, 154, 0.1);
+}
+.qz-detail-item {
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #F7E9EE;
+}
+.qz-detail-item:last-child {
+  border-bottom: none;
+}
+.qz-detail-q {
+  display: block;
+  font-size: 24rpx;
+  color: #7A604D;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+.qz-detail-row {
+  display: flex;
+  gap: 16rpx;
+}
+.qz-detail-a {
+  flex: 1;
+  font-size: 22rpx;
+  color: #A89282;
+  background: #FAF7F5;
+  border-radius: 12rpx;
+  padding: 10rpx 14rpx;
+}
+.qz-same {
+  color: #2E7D32;
+  background: #E8F5E9;
+  font-weight: 700;
+}

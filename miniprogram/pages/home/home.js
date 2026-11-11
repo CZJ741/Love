@@ -10,18 +10,6 @@ const PRAISE_REASONS = [
   '有你真好', '最爱你了', '今天很帅', '超棒的', '抱抱',
 ]
 
-// 食物转盘默认初始清单（可本地增删改）
-const DEFAULT_FOODS = [
-  { id: 'f1', name: '火锅' },
-  { id: 'f2', name: '麻辣烫' },
-  { id: 'f3', name: '烧烤' },
-  { id: 'f4', name: '奶茶甜品' },
-  { id: 'f5', name: '日料寿司' },
-  { id: 'f6', name: '汉堡披萨' },
-  { id: 'f7', name: '家常小炒' },
-  { id: 'f8', name: '牛肉面' },
-]
-
 // 8个柔和可爱的扇区底色
 const SECTOR_COLORS = [
   '#FFF3E0', '#FCE4EC', '#E8F5E9', '#E1F5FE',
@@ -74,6 +62,9 @@ Page({
     // 房间名称（仅展示）
     roomName: '',
 
+    // 游戏大厅：轮到我行动的步数
+    gameTurnCount: 0,
+
     // 对方是否已加入房间
     partnerJoined: false,
 
@@ -103,6 +94,7 @@ Page({
     wheelTransition: 'none',
     isSpinning: false,
     wheelResult: null,
+    wheelResultBy: '', // 结果由 TA 转出时显示「TA 抽的」
 
     // 食物清单编辑相关
     foodInputName: '',
@@ -114,16 +106,12 @@ Page({
       hunger: 80,
       mood: 85,
       energy: 90,
-      level: 1,
-      exp: 0,
       actionState: 'normal',
       lastActionText: '小狗正乖巧地待在你们身边',
     },
-    showPetModal: false,
   },
 
   onLoad() {
-    this.initFoodList()
     this.fetchPetData()
     this._userCb = realtime.on('users', this.refresh.bind(this))
     this._txCb = realtime.on('transactions', this.onTxRefresh.bind(this))
@@ -138,14 +126,18 @@ Page({
     this.fetchPuzzleStatus()
     this.fetchPetData()
     this.fetchPeriodCareInfo()
+    this.fetchGameTurn()
   },
 
   onHide() {
     this._stopOnlineTimer()
+    this.stopFoodPolling()
   },
 
   onUnload() {
     this._stopOnlineTimer()
+    this.stopFoodPolling()
+    if (this._spinTimer) clearTimeout(this._spinTimer)
     realtime.off('users', this._userCb)
     realtime.off('transactions', this._txCb)
     realtime.off('wish-completed', this._doneCb)
@@ -365,6 +357,22 @@ Page({
     wx.navigateTo({ url: '/pages/game/game' })
   },
 
+  // 游戏大厅「轮到你」角标：回到首页即刷新，失败静默
+  fetchGameTurn() {
+    api.call('gameLobbyGet', {})
+      .then(res => {
+        const count = (res && res.myTurnCount) || 0
+        this.setData({ gameTurnCount: count })
+        // 首页就是 tab 0，角标语义正确；进对局页后首页 onShow 会重新刷新
+        if (count > 0) {
+          wx.setTabBarBadge({ index: 0, text: String(count), fail: () => {} })
+        } else {
+          wx.removeTabBarBadge({ index: 0, fail: () => {} })
+        }
+      })
+      .catch(() => {})
+  },
+
   goLocation() {
     wx.navigateTo({ url: '/pages/location/location' })
   },
@@ -536,18 +544,11 @@ Page({
       })
   },
 
-  // ======== 食物转盘功能 ========
-  // 初始化/读取本地食物清单
-  initFoodList() {
-    let list = wx.getStorageSync('custom_food_list')
-    if (!list || !Array.isArray(list) || !list.length) {
-      list = JSON.parse(JSON.stringify(DEFAULT_FOODS))
-      wx.setStorageSync('custom_food_list', list)
-    }
-    this.updateFoodWheelData(list)
-  },
+  // ======== 今天吃什么（双人共享转盘） ========
+  // 清单与抽奖结果都存在云端，双方看到同一份清单、同一个结果。
+  // 弹窗打开期间轻量轮询（2 秒），TA 转动后这边自动同步到同一结果。
 
-  // 计算每个扇区在转盘中的旋转角度与对应底色
+  // 把清单渲染成转盘扇区并计算扇区角度
   updateFoodWheelData(list) {
     const n = list.length
     const angleStep = n > 0 ? 360 / n : 360
@@ -573,19 +574,146 @@ Page({
     })
   },
 
-  openFoodWheel() {
-    this.setData({
-      showFoodWheel: true,
-      wheelResult: null,
+  // 读取云端清单与最近结果；首次读取时把本地旧清单一次性迁移上去
+  fetchFoodWheel() {
+    const local = wx.getStorageSync('custom_food_list')
+    const localNames = Array.isArray(local) ? local.map(x => x && x.name).filter(Boolean) : []
+    const params = localNames.length ? { localItems: localNames } : {}
+    return api.call('foodWheelGet', params).then(data => {
+      // 迁移完成后本地不再需要，避免下次又拿旧清单去播种
+      if (localNames.length) wx.removeStorageSync('custom_food_list')
+      this.applyFoodWheel(data)
+      return data
     })
   },
 
-  closeFoodWheel() {
+  // 应用服务端数据：清单变化则重绘转盘，结果变化则转动到新结果
+  applyFoodWheel(data) {
+    if (!data) return
+    const items = data.items || []
+    const sig = items.map(i => i.id + ':' + i.name).join('|')
+    if (sig !== this._foodSig) {
+      this._foodSig = sig
+      this.updateFoodWheelData(items)
+    }
+
+    // 本次是弹窗刚打开后的第一次拉取：历史结果直接摆到位，不做转动动画
+    const isFirstLoad = this._foodFirstLoad
+    this._foodFirstLoad = false
+
+    const result = data.result || null
+    const at = result ? result.at : 0
+    if (at === this._foodResultAt) return
+    // 自己正在转时不插队，等这一轮转完再同步
     if (this.data.isSpinning) return
-    this.setData({ showFoodWheel: false })
+    this._foodResultAt = at
+
+    if (!result) {
+      this.setData({ wheelResult: null, wheelResultBy: '' })
+      return
+    }
+
+    const idx = items.findIndex(i => i.id === result.id)
+    if (idx < 0) {
+      this.setData({ wheelResult: result, wheelResultBy: this.foodResultBy(result) })
+      return
+    }
+
+    if (isFirstLoad) {
+      this.setData({
+        wheelRotation: this.foodTargetRotation(idx, items.length, 0),
+        wheelTransition: 'none',
+        wheelResult: result,
+        wheelResultBy: this.foodResultBy(result),
+      })
+      return
+    }
+
+    this.spinToIndex(idx, items.length)
+    this.setData({ wheelResultBy: this.foodResultBy(result) })
   },
 
-  // 开始转动抽奖
+  // 「TA 抽的」提示：自己转出的结果不额外标注
+  foodResultBy(result) {
+    const me = realtime.getMe()
+    if (!result || !me || result.byOpenid === me.openid) return ''
+    return (result.byName || 'TA') + ' 抽的'
+  },
+
+  // 让第 idx 个扇区中心对准顶部指针所需的角度
+  foodTargetRotation(idx, count, extraRounds) {
+    const sectorAngle = 360 / count
+    const targetSectorDeg = (360 - (idx + 0.5) * sectorAngle) % 360
+    const currentRot = this.data.wheelRotation
+    const baseRot = Math.ceil(currentRot / 360) * 360
+    return baseRot + extraRounds * 360 + targetSectorDeg
+  },
+
+  // 转动到第 idx 个扇区并展示结果
+  spinToIndex(idx, count) {
+    const extraRounds = 5 + Math.floor(Math.random() * 3)
+    try { wx.vibrateShort({ type: 'medium' }) } catch (e) {}
+
+    this.setData({
+      isSpinning: true,
+      wheelResult: null,
+      wheelTransition: 'transform 3.8s cubic-bezier(0.18, 0.89, 0.32, 1.01)',
+      wheelRotation: this.foodTargetRotation(idx, count, extraRounds),
+    })
+
+    if (this._spinTimer) clearTimeout(this._spinTimer)
+    this._spinTimer = setTimeout(() => {
+      try { wx.vibrateShort({ type: 'heavy' }) } catch (e) {}
+      const winItem = (this.data.foodWheelList || [])[idx]
+      this.setData({
+        isSpinning: false,
+        wheelResult: winItem || null,
+      })
+    }, 4000)
+  },
+
+  openFoodWheel() {
+    this._foodFirstLoad = true
+    // 清掉上次看到的 result 时间戳，重新打开时把最近一次结果直接摆到位
+    this._foodResultAt = null
+    this.setData({
+      showFoodWheel: true,
+      wheelResult: null,
+      wheelResultBy: '',
+    })
+    this.fetchFoodWheel().catch(err => {
+      this.setData({ showFoodWheel: false })
+      wx.showToast({ title: err.message || '转盘加载失败', icon: 'none' })
+    })
+    this.startFoodPolling()
+  },
+
+  closeFoodWheel() {
+    this.stopFoodPolling()
+    if (this._spinTimer) clearTimeout(this._spinTimer)
+    this.setData({ showFoodWheel: false, isSpinning: false })
+  },
+
+  // 弹窗开着时轮询：TA 在另一台手机上转动，这边跟着转
+  startFoodPolling() {
+    this.stopFoodPolling()
+    this._foodPollTimer = setInterval(() => {
+      if (!this.data.showFoodWheel) {
+        this.stopFoodPolling()
+        return
+      }
+      this.fetchFoodWheel().catch(() => {})
+    }, 2000)
+  },
+
+  stopFoodPolling() {
+    if (this._foodPollTimer) {
+      clearInterval(this._foodPollTimer)
+      this._foodPollTimer = null
+    }
+  },
+
+  // 开始转动抽奖：结果由服务端决定，双方看到同一个
   spinFoodWheel() {
     if (this.data.isSpinning) return
     const list = this.data.foodWheelList
@@ -593,48 +721,16 @@ Page({
       wx.showToast({ title: '请至少保留2种食物哦', icon: 'none' })
       return
     }
-
-    const count = list.length
-    // 随机选中一项
-    const winIdx = Math.floor(Math.random() * count)
-    const winItem = list[winIdx]
-
-    // 扇区角度与计算：指针在 12 点钟方向 (0°/360°)
-    // 第 winIdx 个扇区的中心位于 (winIdx + 0.5) * (360 / count)°
-    // 顺时针旋转转盘，使该扇区中心正对 0° 指针：
-    // targetAngle = 360 - (winIdx + 0.5) * (360 / count)
-    const sectorAngle = 360 / count
-    const targetSectorDeg = (360 - (winIdx + 0.5) * sectorAngle) % 360
-
-    // 在已有角度基础上，顺时针额外多转 5~8 圈（高速旋转感）
-    const extraRounds = 5 + Math.floor(Math.random() * 3)
-    const currentRot = this.data.wheelRotation
-    const baseRot = Math.ceil(currentRot / 360) * 360
-    const finalRot = baseRot + extraRounds * 360 + targetSectorDeg
-
-    // 触发震动并启动动画
-    try { wx.vibrateShort({ type: 'medium' }) } catch (e) {}
-
-    this.setData({
-      isSpinning: true,
-      wheelResult: null,
-      wheelTransition: 'transform 3.8s cubic-bezier(0.18, 0.89, 0.32, 1.01)',
-      wheelRotation: finalRot,
-    })
-
-    if (this._spinTimer) clearTimeout(this._spinTimer)
-    this._spinTimer = setTimeout(() => {
-      try { wx.vibrateShort({ type: 'heavy' }) } catch (e) {}
-      this.setData({
-        isSpinning: false,
-        wheelResult: winItem,
+    this._foodFirstLoad = false
+    api.call('foodWheelSpin')
+      .then(data => this.applyFoodWheel(data))
+      .catch(err => {
+        wx.showToast({ title: err.message || '抽奖失败', icon: 'none' })
       })
-    }, 4000)
   },
 
   // 打开食物清单管理
   openFoodManage() {
-    if (this.data.isSpinning) return
     this.setData({
       showFoodManage: true,
       editingFoodId: '',
@@ -654,6 +750,18 @@ Page({
     this.setData({ foodInputName: e.detail.value })
   },
 
+  // 清单增删改：统一走云端，改完双方同步
+  submitFoodAction(action, params, successText) {
+    return api.call(action, params || {})
+      .then(data => this.applyFoodWheel(data))
+      .then(() => {
+        if (successText) wx.showToast({ title: successText, icon: 'none' })
+      })
+      .catch(err => {
+        wx.showToast({ title: err.message || '操作失败', icon: 'none' })
+      })
+  },
+
   // 添加新食物
   addFood() {
     const name = (this.data.foodInputName || '').trim()
@@ -661,22 +769,9 @@ Page({
       wx.showToast({ title: '请输入食物名称', icon: 'none' })
       return
     }
-    const list = [...this.data.foodWheelList]
-    if (list.length >= 16) {
-      wx.showToast({ title: '食物转盘最多容纳16种美食哦', icon: 'none' })
-      return
-    }
-    const newItem = {
-      id: 'f_' + Date.now(),
-      name,
-    }
-    list.push(newItem)
-    wx.setStorageSync('custom_food_list', list)
-    this.updateFoodWheelData(list)
-    this.setData({
-      foodInputName: '',
+    this.submitFoodAction('foodWheelAddItem', { name }, '添加成功').then(() => {
+      if (!this.data.editingFoodId) this.setData({ foodInputName: '' })
     })
-    wx.showToast({ title: '添加成功', icon: 'none' })
   },
 
   // 开始编辑食物
@@ -697,19 +792,9 @@ Page({
       wx.showToast({ title: '食物名称不能为空', icon: 'none' })
       return
     }
-    const list = this.data.foodWheelList.map(item => {
-      if (item.id === this.data.editingFoodId) {
-        return { ...item, name }
-      }
-      return item
+    this.submitFoodAction('foodWheelRenameItem', { itemId: this.data.editingFoodId, name }, '已修改').then(() => {
+      this.setData({ editingFoodId: '', foodInputName: '' })
     })
-    wx.setStorageSync('custom_food_list', list)
-    this.updateFoodWheelData(list)
-    this.setData({
-      editingFoodId: '',
-      foodInputName: '',
-    })
-    wx.showToast({ title: '已修改', icon: 'none' })
   },
 
   // 取消编辑
@@ -723,18 +808,13 @@ Page({
   // 删除食物
   deleteFood(e) {
     const id = e.currentTarget.dataset.id
-    const list = this.data.foodWheelList
-    if (list.length <= 2) {
+    if (this.data.foodWheelList.length <= 2) {
       wx.showToast({ title: '至少保留2项才能抽奖哦', icon: 'none' })
       return
     }
-    const filtered = list.filter(x => x.id !== id)
-    wx.setStorageSync('custom_food_list', filtered)
-    this.updateFoodWheelData(filtered)
-    if (this.data.editingFoodId === id) {
-      this.cancelEditFood()
-    }
-    wx.showToast({ title: '已删除', icon: 'none' })
+    this.submitFoodAction('foodWheelRemoveItem', { itemId: id }, '已删除').then(() => {
+      if (this.data.editingFoodId === id) this.cancelEditFood()
+    })
   },
 
   // ============ 虚拟桌宠养成与互动逻辑 ============
@@ -789,65 +869,6 @@ Page({
         }
       })
       .catch(() => {})
-  },
-
-  openPetModal() {
-    this.setData({ showPetModal: true })
-    this.fetchPetData()
-  },
-
-  closePetModal() {
-    this.setData({ showPetModal: false })
-  },
-
-  // 弹窗中触发养成操作（喂食、摸摸、玩耍、送礼、睡眠）
-  doPetAction(e) {
-    const act = e.currentTarget.dataset.act
-    if (!act) return
-
-    try { wx.vibrateShort({ type: 'medium' }) } catch (err) {}
-    wx.showLoading({ title: '互动中...' })
-
-    api.call('petInteract', { action: act })
-      .then(res => {
-        wx.hideLoading()
-        if (res && res.pet) {
-          this.setData({ petData: res.pet })
-        }
-        if (res && res.replyText) {
-          wx.showToast({ title: res.replyText, icon: 'none', duration: 2500 })
-        }
-      })
-      .catch(err => {
-        wx.hideLoading()
-        wx.showToast({ title: err.message || '操作失败', icon: 'none' })
-      })
-  },
-
-  // 修改宠物专属名字
-  promptRenamePet() {
-    wx.showModal({
-      title: '给萌宠起个名字',
-      editable: true,
-      placeholderText: this.data.petData.name || '小糯米',
-      success: res => {
-        if (res.confirm && res.content) {
-          const name = res.content.trim()
-          if (!name) return
-          wx.showLoading({ title: '修改中...' })
-          api.call('petRename', { name })
-            .then(() => {
-              wx.hideLoading()
-              this.fetchPetData()
-              wx.showToast({ title: `名字已改为【${name}】`, icon: 'success' })
-            })
-            .catch(err => {
-              wx.hideLoading()
-              wx.showToast({ title: err.message || '修改失败', icon: 'none' })
-            })
-        }
-      }
-    })
   },
 
   noop() {},

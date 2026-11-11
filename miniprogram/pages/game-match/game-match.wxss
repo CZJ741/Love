@@ -1,0 +1,119 @@
+.mc-page {
+  padding: 24rpx 20rpx 60rpx;
+  background-color: #FFEBED;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.mc-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+  padding: 0 8rpx;
+}
+.mc-back {
+  display: flex;
+  align-items: center;
+  color: #7A604D;
+  font-size: 24rpx;
+  font-weight: 600;
+  width: 140rpx;
+}
+.mc-back-arrow {
+  font-size: 40rpx;
+  line-height: 1;
+  margin-right: 4rpx;
+  color: #F48FB1;
+  font-weight: bold;
+}
+.mc-title {
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #5A4636;
+}
+.mc-nav-slot {
+  width: 140rpx;
+}
+
+.mc-board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+}
+.mc-card {
+  aspect-ratio: 1 / 1;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #F8BBD0 0%, #F48FB1 100%);
+  box-shadow: 0 4rpx 12rpx rgba(244, 143, 177, 0.3);
+  transition: transform 0.15s ease, background 0.2s ease;
+  box-sizing: border-box;
+}
+.mc-card:active {
+  transform: scale(0.95);
+}
+.mc-back-emoji {
+  font-size: 40rpx;
+  opacity: 0.85;
+}
+.mc-card-open {
+  background: #FFFFFF;
+  border: 3rpx solid #F8BBD0;
+}
+.mc-card-mine {
+  border-color: #EC407A;
+  box-shadow: 0 0 0 4rpx rgba(236, 64, 122, 0.18);
+}
+.mc-card-theirs {
+  border-color: #90CAF9;
+  box-shadow: 0 0 0 4rpx rgba(144, 202, 249, 0.22);
+}
+.mc-card-matched {
+  background: #F1F8E9;
+  border: 3rpx solid #A5D6A7;
+  opacity: 0.75;
+  box-shadow: none;
+}
+.mc-symbol {
+  font-size: 52rpx;
+  line-height: 1;
+}
+
+.mc-event {
+  text-align: center;
+  font-size: 22rpx;
+  color: #7A604D;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 16rpx;
+  padding: 14rpx 0;
+  margin-bottom: 16rpx;
+  font-weight: 600;
+}
+
+.mc-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 4rpx;
+}
+.mc-btn {
+  flex: 1;
+  text-align: center;
+  border-radius: 20rpx;
+  padding: 22rpx 0;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+.mc-btn-ghost {
+  background: rgba(255, 255, 255, 0.9);
+  color: #7A604D;
+  border: 2rpx solid #F2DCE3;
+}
+.mc-btn-main {
+  background: linear-gradient(135deg, #F48FB1 0%, #EC407A 100%);
+  color: #FFFFFF;
+  box-shadow: 0 6rpx 16rpx rgba(236, 64, 122, 0.28);
+}

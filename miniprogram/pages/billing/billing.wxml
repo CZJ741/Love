@@ -26,6 +26,28 @@
     </view>
   </view>
 
+  <!-- 待结清明细（可展开，解释差额从哪来） -->
+  <view class="pending-panel" wx:if="{{pendingCount > 0}}">
+    <view class="pending-head" bindtap="togglePending">
+      <text class="pending-title">待结明细 {{pendingCount}} 笔</text>
+      <text class="pending-arrow {{pendingExpanded ? 'up' : ''}}">⌄</text>
+    </view>
+    <view class="pending-list" wx:if="{{pendingExpanded}}">
+      <view class="pending-item" wx:for="{{pendingBills}}" wx:key="_id">
+        <view class="pending-item-left">
+          <text class="pending-item-cat">{{item.categoryLabel}}</text>
+          <text class="pending-item-remark" wx:if="{{item.remark}}">{{item.remark}}</text>
+          <text class="pending-item-date">{{item.billDate}}</text>
+        </view>
+        <view class="pending-item-right">
+          <text class="pending-item-share {{item.iAmCreditor ? 'credit' : 'debit'}}">
+            {{item.iAmCreditor ? '+' : '-'}}¥{{item.myShareYuan}}
+          </text>
+        </view>
+      </view>
+    </view>
+  </view>
+
   <!-- 月度收支指标卡片 -->
   <view class="kpi-panel">
     <view class="kpi-header">
@@ -53,6 +75,25 @@
         <text class="kpi-name">共同钱包</text>
       </view>
     </view>
+
+    <!-- 分类占比横条 -->
+    <view class="cate-bar-wrap" wx:if="{{categoryStats.length > 0}}">
+      <view class="cate-bar">
+        <view
+          class="cate-seg seg-{{item.category}}"
+          wx:for="{{categoryStats}}"
+          wx:key="category"
+          style="flex: {{item.percent}}"
+        ></view>
+      </view>
+      <view class="cate-legend">
+        <view class="cate-legend-item" wx:for="{{categoryStats}}" wx:key="category">
+          <view class="cate-dot seg-{{item.category}}"></view>
+          <text class="cate-name">{{item.label}}</text>
+          <text class="cate-pct">{{item.percent}}%</text>
+        </view>
+      </view>
+    </view>
   </view>
 
   <!-- 记一笔快捷按钮 -->
@@ -70,7 +111,13 @@
       <text class="empty-text">本月还没有记账哦</text>
     </view>
     <view wx:else class="bill-list">
-      <view class="bill-card {{item.settleStatus === 'settled' ? 'is-settled' : ''}}" wx:for="{{bills}}" wx:key="_id">
+      <view
+        class="bill-card {{item.settleStatus === 'settled' ? 'is-settled' : ''}}"
+        wx:for="{{bills}}"
+        wx:key="_id"
+        data-id="{{item._id}}"
+        bindlongpress="onBillLongPress"
+      >
         <view class="bill-left">
           <view class="bill-category-icon cat-{{item.category}}">
             <text wx:if="{{item.category === 'dining'}}">🍜</text>
@@ -82,12 +129,7 @@
           </view>
           <view class="bill-info">
             <view class="bill-title-row">
-              <text class="bill-cat-name" wx:if="{{item.category === 'dining'}}">餐饮/奶茶</text>
-              <text class="bill-cat-name" wx:elif="{{item.category === 'dating'}}">浪漫约会</text>
-              <text class="bill-cat-name" wx:elif="{{item.category === 'movie'}}">电影娱乐</text>
-              <text class="bill-cat-name" wx:elif="{{item.category === 'gift'}}">礼物心意</text>
-              <text class="bill-cat-name" wx:elif="{{item.category === 'daily'}}">居家超市</text>
-              <text class="bill-cat-name" wx:else>日常其他</text>
+              <text class="bill-cat-name">{{item.categoryLabel}}</text>
               <text class="bill-remark" wx:if="{{item.remark}}">{{item.remark}}</text>
             </view>
             <view class="bill-meta-row">
@@ -115,7 +157,30 @@
         </view>
         <view class="bill-right">
           <text class="bill-amount">¥{{item.amountYuan}}</text>
-          <view class="bill-del-btn" bindtap="onDeleteBill" data-id="{{item._id}}">删除</view>
+          <view class="bill-more-btn" catchtap="onBillMore" data-id="{{item._id}}">⋯</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 结算记录（折叠，不污染消费明细） -->
+  <view class="settle-history" wx:if="{{settleRecords.length > 0}}">
+    <view class="settle-history-head" bindtap="toggleSettleRecords">
+      <text class="settle-history-title">结算记录</text>
+      <text class="pending-arrow {{settleExpanded ? 'up' : ''}}">⌄</text>
+    </view>
+    <view class="settle-history-list" wx:if="{{settleExpanded}}">
+      <view class="settle-record {{item.revoked ? 'is-revoked' : ''}}" wx:for="{{settleRecords}}" wx:key="_id">
+        <view class="settle-record-main">
+          <text class="settle-record-desc">
+            <block wx:if="{{item.isEven}}">双方两清</block>
+            <block wx:else>{{item.fromName}} → {{item.toName}} ¥{{item.amountYuan}}</block>
+          </text>
+          <text class="settle-record-meta">{{item.timeText}} · {{item.billCount}} 笔</text>
+        </view>
+        <view class="settle-record-side">
+          <text class="settle-revoked-tag" wx:if="{{item.revoked}}">已撤销</text>
+          <view class="settle-undo-btn" wx:elif="{{item.canUndo}}" catchtap="onUndoSettle" data-id="{{item._id}}">撤销</view>
         </view>
       </view>
     </view>
@@ -129,72 +194,76 @@
         <view class="modal-close" bindtap="closeAddModal">✕</view>
       </view>
 
-      <!-- 金额输入 -->
-      <view class="input-amount-wrap">
-        <text class="currency-symbol">¥</text>
-        <input class="input-amount" type="digit" placeholder="0.00" value="{{form.amount}}" bindinput="onAmountInput" focus="{{showAddModal}}" />
-      </view>
+      <scroll-view class="modal-body" scroll-y>
+        <!-- 金额输入 -->
+        <view class="input-amount-wrap">
+          <text class="currency-symbol">¥</text>
+          <input class="input-amount" type="digit" placeholder="0.00" value="{{form.amount}}" bindinput="onAmountInput" focus="{{showAddModal}}" />
+        </view>
 
-      <!-- 分类选择 -->
-      <view class="form-section-title">消费分类</view>
-      <view class="category-grid">
-        <view class="cat-chip {{form.category === 'dining' ? 'active' : ''}}" bindtap="selectCategory" data-cat="dining">
-          <text class="chip-emoji">🍜</text>
-          <text class="chip-text">餐饮奶茶</text>
-        </view>
-        <view class="cat-chip {{form.category === 'dating' ? 'active' : ''}}" bindtap="selectCategory" data-cat="dating">
-          <text class="chip-emoji">🎡</text>
-          <text class="chip-text">浪漫约会</text>
-        </view>
-        <view class="cat-chip {{form.category === 'movie' ? 'active' : ''}}" bindtap="selectCategory" data-cat="movie">
-          <text class="chip-emoji">🎬</text>
-          <text class="chip-text">电影娱乐</text>
-        </view>
-        <view class="cat-chip {{form.category === 'gift' ? 'active' : ''}}" bindtap="selectCategory" data-cat="gift">
-          <text class="chip-emoji">🎁</text>
-          <text class="chip-text">礼物心意</text>
-        </view>
-        <view class="cat-chip {{form.category === 'daily' ? 'active' : ''}}" bindtap="selectCategory" data-cat="daily">
-          <text class="chip-emoji">🛒</text>
-          <text class="chip-text">居家超市</text>
-        </view>
-        <view class="cat-chip {{form.category === 'other' ? 'active' : ''}}" bindtap="selectCategory" data-cat="other">
-          <text class="chip-emoji">💡</text>
-          <text class="chip-text">其他支出</text>
-        </view>
-      </view>
-
-      <!-- 谁付的 -->
-      <view class="form-section-title">支付方</view>
-      <view class="segment-wrap">
-        <view class="segment-btn {{form.whoPaid === 'me' && form.payerType === 'user' ? 'active' : ''}}" bindtap="selectPayer" data-type="user" data-who="me">我付的</view>
-        <view class="segment-btn {{form.whoPaid === 'partner' && form.payerType === 'user' ? 'active' : ''}}" bindtap="selectPayer" data-type="user" data-who="partner">{{summary.partnerName}}付的</view>
-        <view class="segment-btn {{form.payerType === 'common' ? 'active' : ''}}" bindtap="selectPayer" data-type="common" data-who="common">共同钱包</view>
-      </view>
-
-      <!-- 分摊方式 (仅个人垫付时可选) -->
-      <block wx:if="{{form.payerType === 'user'}}">
-        <view class="form-section-title">分摊方式</view>
-        <view class="segment-wrap">
-          <view class="segment-btn {{form.splitRule === 'aa' ? 'active' : ''}}" bindtap="selectSplit" data-rule="aa">AA平摊 (50/50)</view>
-          <view class="segment-btn {{form.splitRule === 'payer_all' ? 'active' : ''}}" bindtap="selectSplit" data-rule="payer_all">请客全包</view>
-          <view class="segment-btn {{form.splitRule === 'other_all' ? 'active' : ''}}" bindtap="selectSplit" data-rule="other_all">全归对方代付</view>
-        </view>
-      </block>
-
-      <!-- 日期与备注 -->
-      <view class="form-inline-row">
-        <picker mode="date" value="{{form.billDate}}" bindchange="onDateChange">
-          <view class="date-picker-btn">
-            <text class="dp-icon">📅</text>
-            <text class="dp-val">{{form.billDate}}</text>
+        <!-- 分类选择 -->
+        <view class="form-section-title">消费分类</view>
+        <view class="category-grid">
+          <view class="cat-chip {{form.category === 'dining' ? 'active' : ''}}" bindtap="selectCategory" data-cat="dining">
+            <text class="chip-emoji">🍜</text>
+            <text class="chip-text">餐饮奶茶</text>
           </view>
-        </picker>
-        <input class="remark-input" placeholder="添加备注（选填）" maxlength="30" value="{{form.remark}}" bindinput="onRemarkInput" />
-      </view>
+          <view class="cat-chip {{form.category === 'dating' ? 'active' : ''}}" bindtap="selectCategory" data-cat="dating">
+            <text class="chip-emoji">🎡</text>
+            <text class="chip-text">浪漫约会</text>
+          </view>
+          <view class="cat-chip {{form.category === 'movie' ? 'active' : ''}}" bindtap="selectCategory" data-cat="movie">
+            <text class="chip-emoji">🎬</text>
+            <text class="chip-text">电影娱乐</text>
+          </view>
+          <view class="cat-chip {{form.category === 'gift' ? 'active' : ''}}" bindtap="selectCategory" data-cat="gift">
+            <text class="chip-emoji">🎁</text>
+            <text class="chip-text">礼物心意</text>
+          </view>
+          <view class="cat-chip {{form.category === 'daily' ? 'active' : ''}}" bindtap="selectCategory" data-cat="daily">
+            <text class="chip-emoji">🛒</text>
+            <text class="chip-text">居家超市</text>
+          </view>
+          <view class="cat-chip {{form.category === 'other' ? 'active' : ''}}" bindtap="selectCategory" data-cat="other">
+            <text class="chip-emoji">💡</text>
+            <text class="chip-text">其他支出</text>
+          </view>
+        </view>
 
-      <!-- 保存按钮 -->
-      <button class="submit-btn" bindtap="submitBill" loading="{{submitting}}">保存账单</button>
+        <!-- 谁付的 -->
+        <view class="form-section-title">支付方</view>
+        <view class="segment-wrap">
+          <view class="segment-btn {{form.whoPaid === 'me' && form.payerType === 'user' ? 'active' : ''}}" bindtap="selectPayer" data-type="user" data-who="me">我付的</view>
+          <view class="segment-btn {{form.whoPaid === 'partner' && form.payerType === 'user' ? 'active' : ''}}" bindtap="selectPayer" data-type="user" data-who="partner">{{summary.partnerName}}付的</view>
+          <view class="segment-btn {{form.payerType === 'common' ? 'active' : ''}}" bindtap="selectPayer" data-type="common" data-who="common">共同钱包</view>
+        </view>
+
+        <!-- 分摊方式 (仅个人垫付时可选) -->
+        <block wx:if="{{form.payerType === 'user'}}">
+          <view class="form-section-title">分摊方式</view>
+          <view class="segment-wrap">
+            <view class="segment-btn {{form.splitRule === 'aa' ? 'active' : ''}}" bindtap="selectSplit" data-rule="aa">AA平摊 (50/50)</view>
+            <view class="segment-btn {{form.splitRule === 'payer_all' ? 'active' : ''}}" bindtap="selectSplit" data-rule="payer_all">请客全包</view>
+            <view class="segment-btn {{form.splitRule === 'other_all' ? 'active' : ''}}" bindtap="selectSplit" data-rule="other_all">全归对方代付</view>
+          </view>
+        </block>
+
+        <!-- 日期与备注 -->
+        <view class="form-inline-row">
+          <picker mode="date" value="{{form.billDate}}" bindchange="onDateChange">
+            <view class="date-picker-btn">
+              <text class="dp-icon">📅</text>
+              <text class="dp-val">{{form.billDate}}</text>
+            </view>
+          </picker>
+          <input class="remark-input" placeholder="添加备注（选填）" maxlength="30" value="{{form.remark}}" bindinput="onRemarkInput" />
+        </view>
+      </scroll-view>
+
+      <!-- 保存按钮：吸底，读屏/键盘弹出时始终可点 -->
+      <view class="modal-footer">
+        <button class="submit-btn" bindtap="submitBill" loading="{{submitting}}">保存账单</button>
+      </view>
     </view>
   </view>
 </view>

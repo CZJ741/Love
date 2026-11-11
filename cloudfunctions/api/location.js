@@ -1,6 +1,6 @@
 // 双人情侣定位与朝向共享模块
 // 只有在双方均授权同意后，才共享位置与朝向信息（保护情侣隐私安全）
-const { db, _, getUserByOpenid, getRoomUsers } = require('./helpers')
+const { db, _, getUserByOpenid, getRoomUsers, withAvatarUrls } = require('./helpers')
 
 // 获取或初始化定位配置及双方数据
 async function locationGet(event, ctx) {
@@ -36,6 +36,10 @@ async function locationGet(event, ctx) {
   const partnerAgreed = partner ? Boolean(sharedUsers[partner.openid]) : false
   const bothAgreed = myAgreed && partnerAgreed
 
+  const [resolvedMe, resolvedPartner] = await withAvatarUrls([
+    { openid: me.openid, nickname: me.nickname, avatar: me.avatar },
+    partner ? { openid: partner.openid, nickname: partner.nickname, avatar: partner.avatar } : null,
+  ])
   return {
     code: 0,
     data: {
@@ -45,8 +49,8 @@ async function locationGet(event, ctx) {
       myPos: positions[OPENID] || null,
       // 只有在双方都同意后，才下发对方的位置信息，严格保护隐私
       partnerPos: bothAgreed && partner ? (positions[partner.openid] || null) : null,
-      me: { openid: me.openid, nickname: me.nickname, avatar: me.avatar },
-      partner: partner ? { openid: partner.openid, nickname: partner.nickname, avatar: partner.avatar } : null
+      me: resolvedMe,
+      partner: partner ? resolvedPartner : null
     }
   }
 }

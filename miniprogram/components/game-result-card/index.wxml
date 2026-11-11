@@ -1,0 +1,24 @@
+<view class="gr-card">
+  <view class="gr-head">
+    <text class="gr-emoji">{{emoji}}</text>
+    <text class="gr-headline">{{headline}}</text>
+  </view>
+
+  <view wx:if="{{finalScore}}" class="gr-score">
+    <text class="gr-score-text">黑 {{finalScore.black}} : {{finalScore.white}} 白</text>
+    <text class="gr-score-komi">贴目 {{finalScore.komi}}</text>
+  </view>
+
+  <view wx:if="{{showSeries}}" class="gr-series">
+    <text class="gr-series-item">我 {{myWins}} 胜</text>
+    <text class="gr-series-dot">·</text>
+    <text class="gr-series-item">TA {{partnerWins}} 胜</text>
+    <text wx:if="{{streakText}}" class="gr-series-streak">{{streakText}}</text>
+  </view>
+
+  <view class="gr-actions">
+    <view class="gr-btn gr-btn-restart" bindtap="onRestart">
+      <text>再来一局</text>
+    </view>
+  </view>
+</view>

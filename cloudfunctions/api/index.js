@@ -18,6 +18,7 @@ const pet = require('./pet')
 const billing = require('./billing')
 const lovelist = require('./lovelist')
 const period = require('./period')
+const foodWheel = require('./foodWheel')
 
 const HANDLERS = {
   // 档案与房间
@@ -65,7 +66,7 @@ const HANDLERS = {
   puzzleUpload: puzzle.puzzleUpload,
   puzzleGetStreak: puzzle.puzzleGetStreak,
   puzzleGetPosterData: puzzle.puzzleGetPosterData,
-  // 游戏大厅（五子棋、围棋、中国象棋、国际象棋）
+  // 游戏大厅（五子棋、围棋、翻牌配对、默契问答）
   gameLobbyGet: game.gameLobbyGet,
   gameGet: game.gameGet,
   gameMove: game.gameMove,
@@ -73,7 +74,9 @@ const HANDLERS = {
   gameResign: game.gameResign,
   gameReset: game.gameReset,
   gameUndo: game.gameUndo,
-  gameToggleFreeMode: game.gameToggleFreeMode,
+  gameResolveRequest: game.gameResolveRequest,
+  gameMatchFlip: game.gameMatchFlip,
+  gameQuizSubmit: game.gameQuizSubmit,
   // 查找（情侣共享定位与朝向）
   locationGet: location.locationGet,
   locationToggleShare: location.locationToggleShare,
@@ -87,15 +90,13 @@ const HANDLERS = {
   petUseItem: pet.petUseItem,
   petEquipSlot: pet.petEquipSlot,
   petGameFinish: pet.petGameFinish,
-  petRequestEvolve: pet.petRequestEvolve,
-  petConfirmEvolve: pet.petConfirmEvolve,
-  petRename: pet.petRename,
   petDevSet: pet.petDevSet,
   // 情侣记账与AA对账
   billing_get: billing.billing_get,
   billing_add: billing.billing_add,
   billing_delete: billing.billing_delete,
   billing_settle: billing.billing_settle,
+  billing_settle_undo: billing.billing_settle_undo,
   // 恋爱清单
   loveList_get: lovelist.loveList_get,
   loveList_check: lovelist.loveList_check,
@@ -105,8 +106,16 @@ const HANDLERS = {
   // 生理期 / 健康关怀
   period_get: period.period_get,
   period_record: period.period_record,
+  period_update_record: period.period_update_record,
+  period_delete_record: period.period_delete_record,
   period_remind: period.period_remind,
   period_set_female: period.period_set_female,
+  // 今天吃什么（双人共享转盘）
+  foodWheelGet: foodWheel.foodWheelGet,
+  foodWheelSpin: foodWheel.foodWheelSpin,
+  foodWheelAddItem: foodWheel.foodWheelAddItem,
+  foodWheelRenameItem: foodWheel.foodWheelRenameItem,
+  foodWheelRemoveItem: foodWheel.foodWheelRemoveItem,
   // 余额实时同步
   getBalances,
 }

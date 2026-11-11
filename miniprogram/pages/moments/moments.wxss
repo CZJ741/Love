@@ -12,15 +12,43 @@
 /* ====== 顶部导航 ====== */
 .tl-nav {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   padding: 28rpx 32rpx 20rpx;
   background: #FFEBED;
+}
+.tl-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  min-width: 0;
+}
+.tl-menu-btn {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 12rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7rpx;
+  flex-shrink: 0;
+}
+.tl-menu-btn-hover {
+  background: rgba(74, 59, 47, 0.06);
+}
+.tl-menu-line {
+  width: 30rpx;
+  height: 3rpx;
+  border-radius: 2rpx;
+  background: #4A3B2F;
+  opacity: 0.8;
 }
 .tl-date-wrap {
   display: flex;
   align-items: baseline;
   gap: 8rpx;
+  min-width: 0;
 }
 .tl-today {
   font-size: 36rpx;
@@ -35,6 +63,128 @@
 .tl-count {
   font-size: 24rpx;
   color: #B39B8A;
+  flex-shrink: 0;
+}
+
+/* ====== 侧边栏抽屉 ====== */
+.drawer-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(30, 20, 14, 0.4);
+  z-index: 200;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+.drawer-mask.show {
+  opacity: 1;
+  visibility: visible;
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 560rpx;
+  max-width: 82vw;
+  box-sizing: border-box;
+  padding: 48rpx 32rpx calc(40rpx + constant(safe-area-inset-bottom));
+  padding: 48rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(160deg, #FFFDFC 0%, #FFF5F7 100%);
+  border-radius: 0 32rpx 32rpx 0;
+  box-shadow: 8rpx 0 40rpx rgba(74, 59, 47, 0.12);
+  z-index: 210;
+  transform: translateX(-100%);
+  transition: transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+}
+.drawer.show {
+  transform: translateX(0);
+}
+.drawer-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  padding: 8rpx 4rpx 36rpx;
+}
+.drawer-title {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #3A2C20;
+  letter-spacing: 1rpx;
+}
+.drawer-sub {
+  font-size: 22rpx;
+  color: #B39B8A;
+}
+.drawer-section-label {
+  font-size: 22rpx;
+  color: #B39B8A;
+  letter-spacing: 2rpx;
+  margin: 0 4rpx 12rpx;
+}
+.drawer-stats {
+  display: flex;
+  background: #FFF;
+  border-radius: 20rpx;
+  padding: 24rpx 8rpx;
+  box-shadow: 0 6rpx 24rpx rgba(244, 143, 177, 0.1);
+  margin-bottom: 28rpx;
+}
+.drawer-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  border-right: 1rpx solid #F7E7E9;
+}
+.drawer-stat:last-child {
+  border-right: none;
+}
+.ds-num {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #4A3B2F;
+  font-family: 'Times New Roman', serif;
+  line-height: 1;
+}
+.ds-label {
+  font-size: 20rpx;
+  color: #B39B8A;
+}
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 24rpx 20rpx;
+  background: #FFF;
+  border-radius: 20rpx;
+  box-shadow: 0 4rpx 18rpx rgba(0, 0, 0, 0.04);
+}
+.drawer-item-hover {
+  background: #FFF0F3;
+}
+.di-icon {
+  font-size: 34rpx;
+  line-height: 1;
+}
+.di-text {
+  flex: 1;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #4A3B2F;
+}
+.di-badge {
+  font-size: 22rpx;
+  color: #E57373;
+  background: #FFF0F2;
+  border-radius: 999rpx;
+  padding: 2rpx 16rpx;
 }
 
 /* ====== 日历选择器 ====== */

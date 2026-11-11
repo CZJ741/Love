@@ -1,107 +1,41 @@
-// 双人虚拟宠物进化与养成模块 —— 金币与沉浸小窝生态
+// 双人虚拟宠物养成模块 —— 金币与沉浸小窝生态
 // 核心机制：
 // 1. 彻底与情侣积分剥离，引入双人共享金库：萌宠金币 (coins)；每日小游戏产币上限 (DAILY_COIN_LIMIT = 150)
-// 2. 储物箱背包系统 (inventory) + 五大插槽无耐久永久家具 (slots: rug/bed/wall/window/facility)
-// 3. 生活保障机制：自动喂食/水机作为 facility 家具自动保底饱食度，出差/忙碌防衰减托管卡
+// 2. 储物箱背包系统 (inventory) + 场景切换 (slots.scene)
+// 3. 出差/忙碌防衰减托管卡
 // 4. 单机第三人称小游戏赚币结算：掉体力与清洁，过量时掉健康并受限
 
-const { db, _, getUserByOpenid, getRoomUsers, cnDateStr } = require('./helpers')
-const { checkText } = require('./secCheck')
+const { db, getUserByOpenid, getRoomUsers, cnDateStr, withAvatarUrls } = require('./helpers')
 
 const MAX_STAT = 100
-const HEALTH_THRESHOLD = 80 // 进化必须健康度 >= 80%
 const DAILY_COIN_LIMIT = 150 // 每日小游戏赚币上限
-
-// 四大进化阶段设定
-const STAGES = {
-  egg: {
-    key: 'egg',
-    name: '萌宠蛋',
-    stageIndex: 1,
-    maxExp: 100, // 蛋阶段前期最快，几天内可孵化
-    dailyExpLimit: 40,
-    nextStage: 'baby'
-  },
-  baby: {
-    key: 'baby',
-    name: '幼崽期',
-    stageIndex: 2,
-    maxExp: 300, // 幼崽期中等
-    dailyExpLimit: 60,
-    nextStage: 'youth'
-  },
-  youth: {
-    key: 'youth',
-    name: '成长期',
-    stageIndex: 3,
-    maxExp: 700, // 成长期较长
-    dailyExpLimit: 80,
-    nextStage: 'adult'
-  },
-  adult: {
-    key: 'adult',
-    name: '完全体',
-    stageIndex: 4,
-    maxExp: 2000, // 完全体作为长期陪伴目标
-    dailyExpLimit: 100,
-    nextStage: null
-  }
-}
 
 // 萌宠百货商店配置（纯金币购买，食物/洗浴消耗品进储物箱，家具永久拥有）
 const PET_SHOP = [
   // 饮食生活消耗品
-  { id: 'item_meat', name: '极品肉干', price: 15, emoji: '🍖', desc: '饱食+30，经验+15', type: 'consumable', cat: 'food', hunger: 30, mood: 10, exp: 15 },
-  { id: 'item_canned', name: '金枪鱼罐头', price: 25, emoji: '🥫', desc: '饱食+45，心情+20，经验+25', type: 'consumable', cat: 'food', hunger: 45, mood: 20, exp: 25 },
-  { id: 'item_cake', name: '定制奶油蛋糕', price: 50, emoji: '🎂', desc: '饱食+50，心情+50，健康+20', type: 'consumable', cat: 'food', hunger: 50, mood: 50, health: 20, exp: 35 },
-  { id: 'item_milk', name: '暖暖羊奶布丁', price: 20, emoji: '🍮', desc: '饱食+25，心情+30，经验+15', type: 'consumable', cat: 'food', hunger: 25, mood: 30, exp: 15 },
-  { id: 'item_strawberry', name: '鲜甜草莓大福', price: 30, emoji: '🍓', desc: '心情+40，饱食+20，体力+15', type: 'consumable', cat: 'food', mood: 40, hunger: 20, energy: 15, exp: 20 },
+  { id: 'item_meat', name: '极品肉干', price: 15, emoji: '🍖', desc: '饱食+30，心情+10', type: 'consumable', cat: 'food', hunger: 30, mood: 10 },
+  { id: 'item_canned', name: '金枪鱼罐头', price: 25, emoji: '🥫', desc: '饱食+45，心情+20', type: 'consumable', cat: 'food', hunger: 45, mood: 20 },
+  { id: 'item_cake', name: '定制奶油蛋糕', price: 50, emoji: '🎂', desc: '饱食+50，心情+50，健康+20', type: 'consumable', cat: 'food', hunger: 50, mood: 50, health: 20 },
+  { id: 'item_milk', name: '暖暖羊奶布丁', price: 20, emoji: '🍮', desc: '饱食+25，心情+30', type: 'consumable', cat: 'food', hunger: 25, mood: 30 },
+  { id: 'item_strawberry', name: '鲜甜草莓大福', price: 30, emoji: '🍓', desc: '心情+40，饱食+20，体力+15', type: 'consumable', cat: 'food', mood: 40, hunger: 20, energy: 15 },
 
   // 洗浴与个护
-  { id: 'item_soap', name: '草本香波肥皂', price: 15, emoji: '🧼', desc: '清洁+40，健康+10，经验+10', type: 'consumable', cat: 'clean', cleanliness: 40, health: 10, exp: 10 },
-  { id: 'item_bath', name: '奢华泡泡浴球', price: 30, emoji: '🛁', desc: '清洁+70，健康+25，心情+25', type: 'consumable', cat: 'clean', cleanliness: 70, health: 25, mood: 25, exp: 25 },
-  { id: 'item_brush', name: '顺滑绒毛按摩刷', price: 35, emoji: '🪮', desc: '清洁+50，心情+40，体力+20', type: 'consumable', cat: 'clean', cleanliness: 50, mood: 40, energy: 20, exp: 20 },
-  { id: 'item_medicine', name: '速效爱心药水', price: 40, emoji: '💊', desc: '恢复45健康度，祛除病态虚弱', type: 'consumable', cat: 'medicine', health: 45, mood: 10, exp: 20 },
+  { id: 'item_soap', name: '草本香波肥皂', price: 15, emoji: '🧼', desc: '清洁+40，健康+10', type: 'consumable', cat: 'clean', cleanliness: 40, health: 10 },
+  { id: 'item_bath', name: '奢华泡泡浴球', price: 30, emoji: '🛁', desc: '清洁+70，健康+25，心情+25', type: 'consumable', cat: 'clean', cleanliness: 70, health: 25, mood: 25 },
+  { id: 'item_brush', name: '顺滑绒毛按摩刷', price: 35, emoji: '🪮', desc: '清洁+50，心情+40，体力+20', type: 'consumable', cat: 'clean', cleanliness: 50, mood: 40, energy: 20 },
+  { id: 'item_medicine', name: '速效爱心药水', price: 40, emoji: '💊', desc: '恢复45健康度，祛除病态虚弱', type: 'consumable', cat: 'medicine', health: 45, mood: 10 },
 
   // 生活保障道具
   { id: 'item_protect_card', name: '出差免衰减托管卡', price: 80, emoji: '🛡️', desc: '激活后3天内宠物属性全冻结不自然衰减', type: 'consumable', cat: 'insurance', durationDays: 3 },
   { id: 'item_protect_card_week', name: '7天长期度假守护卡', price: 160, emoji: '🏖️', desc: '激活后7天内宠物无忧无虑全冻结不衰减', type: 'consumable', cat: 'insurance', durationDays: 7 },
 
-  // 五大插槽永久家具（无耐久）
-  // 1. 地毯 (rug)
-  { id: 'furn_rug_pink', name: '粉色客厅地毯', price: 60, emoji: '🌸', desc: '柔软温馨的客厅地毯', type: 'furniture', slot: 'rug', scene: 'living' },
-  { id: 'furn_rug_bear', name: '小熊卧室地垫', price: 90, emoji: '🧸', desc: '治愈手作小熊地垫', type: 'furniture', slot: 'rug', scene: 'bedroom' },
-  { id: 'furn_rug_star', name: '星空露营毯', price: 110, emoji: '🌌', desc: '适合户外休憩的星空毯', type: 'furniture', slot: 'rug', scene: 'outdoor' },
-
-  // 2. 睡窝 (bed)
-  { id: 'furn_bed_cloud', name: '云朵卧室软窝', price: 80, emoji: '☁️', desc: '如坠云端的睡窝', type: 'furniture', slot: 'bed', scene: 'bedroom' },
-  { id: 'furn_bed_castle', name: '城堡卧室床', price: 120, emoji: '🏰', desc: '精致梦幻宠物城堡睡榻', type: 'furniture', slot: 'bed', scene: 'bedroom' },
-  { id: 'furn_bed_moon', name: '月亮摇篮床', price: 140, emoji: '🌙', desc: '微光摇曳的弯月摇篮', type: 'furniture', slot: 'bed', scene: 'bedroom' },
-
-  // 3. 墙饰 (wall)
-  { id: 'furn_wall_lights', name: '客厅星星灯串', price: 50, emoji: '✨', desc: '夜间静谧暖光墙壁灯', type: 'furniture', slot: 'wall', scene: 'living' },
-  { id: 'furn_wall_frame', name: '客厅纪念相框', price: 75, emoji: '🖼️', desc: '悬挂小窝甜蜜瞬间', type: 'furniture', slot: 'wall', scene: 'living' },
-  { id: 'furn_wall_clock', name: '客厅木挂钟', price: 85, emoji: '🕰️', desc: '复古温馨的木雕挂钟', type: 'furniture', slot: 'wall', scene: 'living' },
-
-  // 4. 窗台/植物 (window)
-  { id: 'furn_win_sunflower', name: '阳台向日葵', price: 45, emoji: '🌻', desc: '迎着阳光绽放的绿植', type: 'furniture', slot: 'window', scene: 'outdoor' },
-  { id: 'furn_win_cherry', name: '卧室樱花风铃', price: 70, emoji: '🎐', desc: '微风轻拂飘落樱花', type: 'furniture', slot: 'window', scene: 'bedroom' },
-  { id: 'furn_win_catgrass', name: '浴室薄荷盆栽', price: 55, emoji: '🪴', desc: '散发清新淡雅香气的绿植', type: 'furniture', slot: 'window', scene: 'bathroom' },
-
-  // 5. 生活保障机 (facility)
-  { id: 'furn_fac_feeder', name: '客厅恒温双食盆', price: 100, emoji: '🥣', desc: '自动保底：饱食度不低于35%', type: 'furniture', slot: 'facility', scene: 'living' },
-  { id: 'furn_fac_fountain', name: '浴室活水饮水机', price: 150, emoji: '⛲', desc: '顶配保障：饱食与清洁均保底45%', type: 'furniture', slot: 'facility', scene: 'bathroom' },
-  { id: 'furn_fac_robot', name: '户外管家机器人', price: 220, emoji: '🤖', desc: '全能保底：饱食、清洁与心情均保底50%', type: 'furniture', slot: 'facility', scene: 'outdoor' },
+  // 场景家具
   { id: 'furn_living_sofa', name: '客厅双人沙发', price: 180, emoji: '🛋️', desc: '柔软的双人休息沙发', type: 'furniture', slot: 'sofa', scene: 'living' },
   { id: 'furn_living_table', name: '客厅茶几', price: 95, emoji: '🪵', desc: '摆放茶点的小茶几', type: 'furniture', slot: 'table', scene: 'living' },
-  { id: 'furn_bedroom_lamp', name: '卧室暖光床头灯', price: 85, emoji: '🛋️', desc: '睡前陪伴的柔和灯光', type: 'furniture', slot: 'lamp', scene: 'bedroom' },
-  { id: 'furn_bath_tub', name: '泡泡浴缸', price: 200, emoji: '🛁', desc: '装满泡泡的宠物浴缸', type: 'furniture', slot: 'tub', scene: 'bathroom' },
-  { id: 'furn_bath_mat', name: '浴室防滑垫', price: 65, emoji: '🧼', desc: '柔软吸水的防滑脚垫', type: 'furniture', slot: 'mat', scene: 'bathroom' },
-  { id: 'furn_outdoor_tent', name: '星空露营帐篷', price: 190, emoji: '⛺', desc: '周末户外露营小帐篷', type: 'furniture', slot: 'tent', scene: 'outdoor' },
   { id: 'furn_living_tv', name: '原木电视柜', price: 135, emoji: '📺', desc: '互动提升心情，冷却30分钟', type: 'furniture', slot: 'tv', scene: 'living' },
   { id: 'furn_bedroom_bed', name: '奶油软床', price: 180, emoji: '🛏️', desc: '恢复体力与舒适度，冷却60分钟', type: 'furniture', slot: 'bed', scene: 'bedroom' },
   { id: 'furn_bedroom_nightstand', name: '星光床头柜', price: 95, emoji: '🗄️', desc: '互动提升心情，冷却30分钟', type: 'furniture', slot: 'nightstand', scene: 'bedroom' },
-  { id: 'furn_bedroom_wardrobe', name: '云朵衣柜', price: 220, emoji: '🚪', desc: '解锁宠物换装入口', type: 'furniture', slot: 'wardrobe', scene: 'bedroom' },
+  { id: 'furn_bedroom_wardrobe', name: '云朵衣柜', price: 220, emoji: '🚪', desc: '整理小窝，心情+10，冷却20分钟', type: 'furniture', slot: 'wardrobe', scene: 'bedroom' },
   { id: 'furn_bathroom_tub', name: '奶白泡泡浴缸', price: 200, emoji: '🛁', desc: '恢复清洁与心情，冷却45分钟', type: 'furniture', slot: 'tub', scene: 'bathroom' },
   { id: 'furn_bathroom_sink', name: '贝壳洗手台', price: 120, emoji: '🚰', desc: '恢复清洁度，冷却25分钟', type: 'furniture', slot: 'sink', scene: 'bathroom' },
   { id: 'furn_bathroom_toilet', name: '智能宠物马桶', price: 150, emoji: '🚽', desc: '恢复生理值，冷却40分钟', type: 'furniture', slot: 'toilet', scene: 'bathroom' },
@@ -127,8 +61,6 @@ const FURNITURE_ACTIONS = {
 
 const DEFAULT_PET = {
   name: '小糯米',
-  stage: 'egg', // 'egg' | 'baby' | 'youth' | 'adult'
-  stageIndex: 1,
   hunger: 90,       // 饱食度
   mood: 90,         // 心情值
   cleanliness: 90,  // 清洁度
@@ -136,32 +68,21 @@ const DEFAULT_PET = {
   comfort: 90,      // 舒适度
   physiology: 90,   // 生理值
   health: 95,       // 健康度（核心总指标）
-  exp: 0,           // 当前阶段经验
-  maxExp: STAGES.egg.maxExp,
-  todayExp: 0,      // 当日累计经验
-  todayExpDate: cnDateStr(),
   coins: 100,       // 初始共享金币
   todayCoins: 0,    // 当日小游戏赚币总额
   todayCoinsDate: cnDateStr(),
   actionState: 'normal',
-  evolveRequested: false, // 是否有一方已发起进化申请
-  evolveRequestBy: '',   // 发起人 openid
   lastInteractedAt: Date.now(),
   lastActionUser: '',
-  lastActionText: '萌宠蛋正在温暖的小窝中静静孵化...',
+  lastActionText: '小狗正在温暖的小窝中安静等待...',
   footprints: [],    // 双人抚育足迹流水
   // 储物箱背包物品列表 [{ id, count, type, slot }]
   inventory: [
     { id: 'item_meat', count: 2, type: 'consumable', cat: 'food' },
     { id: 'item_soap', count: 1, type: 'consumable', cat: 'clean' }
   ],
-  // 五大插槽当前装备家具ID
+  // 当前场景（仅保留场景指针，兼容旧数据）
   slots: {
-    rug: '',
-    bed: '',
-    wall: '',
-    window: '',
-    facility: '',
     scene: 'living'
   },
   // 保障托管状态
@@ -169,18 +90,12 @@ const DEFAULT_PET = {
   furnitureCooldowns: {}
 }
 
-// 综合健康度计算、自动喂食器保底与自然属性衰减
+// 综合健康度计算与自然属性衰减
 function calcDecayedStats(pet) {
   const now = Date.now()
   const lastTime = pet.lastInteractedAt || now
   const elapsedHours = Math.max(0, (now - lastTime) / (3600 * 1000))
   const today = cnDateStr()
-
-  // 检查是否换天，重置当日经验与小游戏金币上限
-  let todayExp = pet.todayExp || 0
-  if (pet.todayExpDate !== today) {
-    todayExp = 0
-  }
 
   let todayCoins = pet.todayCoins || 0
   if (pet.todayCoinsDate !== today) {
@@ -218,19 +133,6 @@ function calcDecayedStats(pet) {
     energy = Math.min(MAX_STAT, energy + Math.floor(elapsedHours * 8))
   }
 
-  // 生活保障家具自动兜底机制（无需消耗粮食）
-  const facilitySlot = (pet.slots && pet.slots.facility) || ''
-  if (facilitySlot === 'furn_fac_feeder') {
-    if (hunger < 35) hunger = 35 // 自动保底饱食度
-  } else if (facilitySlot === 'furn_fac_fountain') {
-    if (hunger < 45) hunger = 45 // 顶配自动保底饱食
-    if (cleanliness < 45) cleanliness = 45 // 顶配活水保底清洁
-  } else if (facilitySlot === 'furn_fac_robot') {
-    if (hunger < 50) hunger = 50 // 管家保底饱食
-    if (cleanliness < 50) cleanliness = 50 // 管家保底清洁
-    if (mood < 50) mood = 50 // 管家保底心情
-  }
-
   // 饱食、心情或清洁任一状态过低时，健康度逐渐下降
   if (!isProtected) {
     if (hunger < 40 || mood < 40 || cleanliness < 40 || comfort < 35 || physiology < 35) {
@@ -241,9 +143,6 @@ function calcDecayedStats(pet) {
       health = Math.min(MAX_STAT, health + Math.floor(elapsedHours * 1))
     }
   }
-
-  // 阶段配置
-  const curStageConfig = STAGES[pet.stage || 'egg'] || STAGES.egg
 
   // 确定外观动作状态
   let actionState = pet.actionState || 'normal'
@@ -257,9 +156,6 @@ function calcDecayedStats(pet) {
 
   return {
     ...pet,
-    stage: curStageConfig.key,
-    stageIndex: curStageConfig.stageIndex,
-    maxExp: curStageConfig.maxExp,
     hunger,
     mood,
     cleanliness,
@@ -267,8 +163,6 @@ function calcDecayedStats(pet) {
     comfort,
     physiology,
     health,
-    todayExp,
-    todayExpDate: today,
     todayCoins,
     todayCoinsDate: today,
     actionState,
@@ -383,7 +277,7 @@ async function petUseFurniture(event, ctx) {
   const cooldowns = { ...(current.furnitureCooldowns || {}) }
   const readyAt = Number(cooldowns[furnitureId] || 0)
   if (readyAt > now) throw new Error(`还需 ${Math.ceil((readyAt - now) / 60000)} 分钟恢复`)
-  const updateData = { furnitureCooldowns: { ...cooldowns, [furnitureId]: now + action.cooldown * 60000 }, lastInteractedAt: now, actionState: action.wardrobe ? 'surprise' : 'happy', updatedAt: db.serverDate() }
+  const updateData = { furnitureCooldowns: { ...cooldowns, [furnitureId]: now + action.cooldown * 60000 }, lastInteractedAt: now, actionState: 'happy', updatedAt: db.serverDate() }
   ;['hunger', 'mood', 'cleanliness', 'energy', 'comfort', 'physiology'].forEach(key => {
     updateData[key] = Math.min(MAX_STAT, Number(current[key] ?? 90) + Number(action[key] || 0))
   })
@@ -391,9 +285,9 @@ async function petUseFurniture(event, ctx) {
   const gains = { hunger: '饱食', mood: '心情', cleanliness: '清洁', energy: '体力', comfort: '舒适', physiology: '生理' }
   const gainText = Object.keys(gains).filter(key => action[key]).map(key => `${gains[key]}+${action[key]}`).join('、')
   updateData.lastActionUser = myName
-  updateData.lastActionText = action.wardrobe ? `${myName} 打开衣柜为萌宠挑选新装扮` : `${myName} 陪萌宠使用了${action.name}，${gainText}`
+  updateData.lastActionText = `${myName} 陪萌宠使用了${action.name}，${gainText}`
   await db.collection('pets').doc(petDoc._id).update({ data: updateData })
-  return { code: 0, data: { pet: { ...current, ...updateData }, replyText: action.wardrobe ? '换装功能已解锁' : gainText } }
+  return { code: 0, data: { pet: { ...current, ...updateData }, replyText: gainText } }
 }
 
 // 1. 获取宠物状态
@@ -422,21 +316,20 @@ async function petGet(event, ctx) {
   }
 
   const updatedPet = calcDecayedStats(petDoc)
-  const stageCfg = STAGES[updatedPet.stage] || STAGES.egg
+
+  const [resolvedMe, resolvedPartner] = await withAvatarUrls([
+    { openid: me.openid, nickname: me.nickname, avatar: me.avatar },
+    partner ? { openid: partner.openid, nickname: partner.nickname, avatar: partner.avatar } : null,
+  ])
 
   return {
     code: 0,
     data: {
       pet: updatedPet,
-      stageConfig: stageCfg,
-      healthThreshold: HEALTH_THRESHOLD,
-      canEvolve: updatedPet.exp >= updatedPet.maxExp && updatedPet.health >= HEALTH_THRESHOLD && Boolean(stageCfg.nextStage),
-      isWaitingPartnerConfirm: Boolean(updatedPet.evolveRequested && updatedPet.evolveRequestBy !== OPENID),
-      isMyRequested: Boolean(updatedPet.evolveRequested && updatedPet.evolveRequestBy === OPENID),
       shopList: PET_SHOP,
       dailyCoinLimit: DAILY_COIN_LIMIT,
-      me: { openid: me.openid, nickname: me.nickname, avatar: me.avatar },
-      partner: partner ? { openid: partner.openid, nickname: partner.nickname, avatar: partner.avatar } : null
+      me: resolvedMe,
+      partner: partner ? resolvedPartner : null
     }
   }
 }
@@ -462,105 +355,57 @@ async function petInteract(event, ctx) {
   }
 
   const current = calcDecayedStats(petDoc)
-  const stageCfg = STAGES[current.stage] || STAGES.egg
-  let { hunger, mood, cleanliness, energy, health, exp, todayExp, actionState } = current
+  let { hunger, mood, cleanliness, energy, health, actionState } = current
   let logText = ''
   let replyText = ''
-  let gainedExp = 0
   const myName = me.nickname || '宝宝'
 
-  // 计算今日经验上限
-  const limit = stageCfg.dailyExpLimit
-  const calcAddExp = (amount) => {
-    if (todayExp >= limit) return 0
-    const canAdd = Math.min(amount, limit - todayExp)
-    todayExp += canAdd
-    return canAdd
-  }
+  switch (action) {
+    case 'feed': // 免费日常投喂
+      hunger = Math.min(MAX_STAT, hunger + 25)
+      mood = Math.min(MAX_STAT, mood + 10)
+      actionState = health < 60 ? 'sick' : 'happy'
+      replyText = '吧唧吧唧~ 享受着美味口粮，满足地舔了舔嘴巴！'
+      logText = `${myName} 投喂了香脆小饼干，肚子饱饱啦`
+      break
 
-  if (current.stage === 'egg') {
-    // 蛋阶段：专属互动（抚摸暖蛋、温柔对话、轻微摇晃）
-    if (action === 'touch') {
-      gainedExp = calcAddExp(12)
+    case 'touch': // 抚摸/互动
       mood = Math.min(MAX_STAT, mood + 15)
-      health = Math.min(MAX_STAT, health + 5)
-      actionState = 'expectant'
-      replyText = '蛋壳微微发热摇晃了一下，小生命感受到了你们的爱！'
-      logText = `${myName} 温柔抚摸了蛋壳，温度暖洋洋的`
-    } else if (action === 'talk') {
-      gainedExp = calcAddExp(15)
-      mood = Math.min(MAX_STAT, mood + 20)
+      actionState = health < 60 ? 'sick' : 'expectant'
+      replyText = '呼噜呼噜~ 小家伙舒服地眯起眼睛，蹭了蹭你！'
+      logText = `${myName} 温柔抚摸了宠物，心情变好啦`
+      break
+
+    case 'clean': // 清洁/洗澡
+      cleanliness = Math.min(MAX_STAT, cleanliness + 35)
+      health = Math.min(MAX_STAT, health + 10)
       actionState = 'happy'
-      replyText = '轻轻和蛋蛋说悄悄话，里面传出了微弱的心跳声~'
-      logText = `${myName} 俯身对蛋蛋说了甜蜜的情话`
-    } else if (action === 'shake') {
-      gainedExp = calcAddExp(10)
-      energy = Math.max(0, energy - 5)
-      actionState = 'surprise'
-      replyText = '轻晃蛋蛋！里面的小萌宠在好奇地翻身呢~'
-      logText = `${myName} 轻轻摇晃了蛋蛋，期待它的破壳`
-    }
-  } else {
-    // 幼崽、成长期、完全体阶段互动
-    switch (action) {
-      case 'feed': // 免费日常投喂
-        gainedExp = calcAddExp(10)
-        hunger = Math.min(MAX_STAT, hunger + 25)
-        mood = Math.min(MAX_STAT, mood + 10)
-        actionState = health < 60 ? 'sick' : 'happy'
-        replyText = '吧唧吧唧~ 享受着美味口粮，满足地舔了舔嘴巴！'
-        logText = `${myName} 投喂了香脆小饼干，肚子饱饱啦`
-        break
+      replyText = '洗香香啦！泡沫洗掉污垢，变得干干净净！'
+      logText = `${myName} 给宠物洗了个舒舒服服的泡泡澡`
+      break
 
-      case 'touch': // 抚摸/互动
-        gainedExp = calcAddExp(10)
-        mood = Math.min(MAX_STAT, mood + 15)
-        actionState = health < 60 ? 'sick' : 'expectant'
-        replyText = '呼噜呼噜~ 小家伙舒服地眯起眼睛，蹭了蹭你！'
-        logText = `${myName} 温柔抚摸了宠物，心情变好啦`
-        break
+    case 'sleep': // 休息恢复
+      energy = Math.min(MAX_STAT, energy + 40)
+      health = Math.min(MAX_STAT, health + 8)
+      actionState = 'sleepy'
+      replyText = '呼噜呼噜... 盖上小被子安稳进入美梦 zZ'
+      logText = `${myName} 哄宠物安静入睡，体力迅速恢复`
+      break
 
-      case 'clean': // 清洁/洗澡
-        gainedExp = calcAddExp(12)
-        cleanliness = Math.min(MAX_STAT, cleanliness + 35)
-        health = Math.min(MAX_STAT, health + 10)
-        actionState = 'happy'
-        replyText = '洗香香啦！泡沫洗掉污垢，变得干干净净！'
-        logText = `${myName} 给宠物洗了个舒舒服服的泡泡澡`
-        break
+    case 'heal': // 看病治疗（任意一方均可单独完成）
+      health = Math.min(MAX_STAT, health + 30)
+      mood = Math.min(MAX_STAT, mood + 10)
+      actionState = 'normal'
+      replyText = '细心包扎并贴上爱心创口贴，健康度恢复，活力归来！'
+      logText = `${myName} 贴心为宠物看病包扎，健康度回升`
+      break
 
-      case 'sleep': // 休息恢复
-        energy = Math.min(MAX_STAT, energy + 40)
-        health = Math.min(MAX_STAT, health + 8)
-        actionState = 'sleepy'
-        replyText = '呼噜呼噜... 盖上小被子安稳进入美梦 zZ'
-        logText = `${myName} 哄宠物安静入睡，体力迅速恢复`
-        break
-
-      case 'heal': // 看病治疗（任意一方均可单独完成）
-        health = Math.min(MAX_STAT, health + 30)
-        mood = Math.min(MAX_STAT, mood + 10)
-        actionState = 'normal'
-        replyText = '细心包扎并贴上爱心创口贴，健康度恢复，活力归来！'
-        logText = `${myName} 贴心为宠物看病包扎，健康度回升`
-        break
-
-      default:
-        gainedExp = calcAddExp(5)
-        mood = Math.min(MAX_STAT, mood + 5)
-        actionState = 'happy'
-        replyText = '汪！尾巴欢快地摇摆！'
-        logText = `${myName} 和小宠物开心地玩耍了一会儿`
-        break
-    }
-  }
-
-  // 累积经验并判断是否可进化
-  exp = Math.min(current.maxExp, exp + gainedExp)
-  if (gainedExp > 0) {
-    replyText += ` (经验+${gainedExp})`
-  } else if (todayExp >= limit) {
-    replyText += ` (今日经验已达上限)`
+    default:
+      mood = Math.min(MAX_STAT, mood + 5)
+      actionState = 'happy'
+      replyText = '汪！尾巴欢快地摇摆！'
+      logText = `${myName} 和小宠物开心地玩耍了一会儿`
+      break
   }
 
   // 追加双人抚育足迹（保留最近 15 条）
@@ -579,8 +424,6 @@ async function petInteract(event, ctx) {
     cleanliness,
     energy,
     health,
-    exp,
-    todayExp,
     actionState,
     lastInteractedAt: Date.now(),
     lastActionUser: myName,
@@ -596,8 +439,7 @@ async function petInteract(event, ctx) {
     data: {
       pet: { ...current, ...updateData },
       replyText,
-      logText,
-      gainedExp
+      logText
     }
   }
 }
@@ -702,15 +544,7 @@ async function petUseItem(event, ctx) {
     inventory.splice(itemIdx, 1)
   }
 
-  let { hunger, mood, cleanliness, energy, health, exp, todayExp, actionState, freezeUntil } = current
-  const stageCfg = STAGES[current.stage] || STAGES.egg
-  const limit = stageCfg.dailyExpLimit
-  const calcAddExp = (amount) => {
-    if (todayExp >= limit) return 0
-    const canAdd = Math.min(amount, limit - todayExp)
-    todayExp += canAdd
-    return canAdd
-  }
+  let { hunger, mood, cleanliness, energy, health, actionState, freezeUntil } = current
 
   const myName = me.nickname || '宝宝'
   let logText = ''
@@ -726,7 +560,6 @@ async function petUseItem(event, ctx) {
     if (itemConfig.cleanliness) cleanliness = Math.min(MAX_STAT, cleanliness + itemConfig.cleanliness)
     if (itemConfig.energy) energy = Math.max(0, Math.min(MAX_STAT, energy + itemConfig.energy))
     if (itemConfig.health) health = Math.min(MAX_STAT, health + itemConfig.health)
-    if (itemConfig.exp) exp += calcAddExp(itemConfig.exp)
     actionState = 'happy'
     logText = `${myName} 从背包拿出【${itemConfig.name}】投喂/照料了小萌宠`
   }
@@ -746,8 +579,6 @@ async function petUseItem(event, ctx) {
     cleanliness,
     energy,
     health,
-    exp,
-    todayExp,
     actionState,
     freezeUntil: freezeUntil || 0,
     inventory,
@@ -770,16 +601,14 @@ async function petUseItem(event, ctx) {
   }
 }
 
-// 5. 插槽家具更换与装备穿戴
+// 5. 场景切换（仅保存当前场景指针）
 async function petEquipSlot(event, ctx) {
   const { OPENID } = ctx
-  const { slot, itemId } = event // 传统插槽、场景选择或 scene_<scene>_<slot>
-  const validSlots = ['rug', 'bed', 'wall', 'window', 'facility']
-  const sceneSlotMatch = /^scene_(living|bedroom|bathroom|outdoor)_([a-zA-Z0-9_]+)$/.exec(slot || '')
-  const isSceneFurnitureSlot = Boolean(sceneSlotMatch)
-  const isSceneSelection = slot === 'scene'
-  if (!validSlots.includes(slot) && !isSceneFurnitureSlot && !isSceneSelection) throw new Error('无效的家具插槽')
-  if (isSceneSelection && !['living', 'bedroom', 'bathroom', 'outdoor'].includes(itemId)) throw new Error('无效的场景')
+  const { slot, itemId } = event
+  const scene = String(itemId || '')
+  if (slot !== 'scene' || !['living', 'bedroom', 'bathroom', 'outdoor'].includes(scene)) {
+    throw new Error('无效的场景')
+  }
 
   const me = await getUserByOpenid(OPENID)
   if (!me) throw new Error('用户不存在')
@@ -790,48 +619,10 @@ async function petEquipSlot(event, ctx) {
   if (!petDoc) throw new Error('宠物不存在')
 
   const current = calcDecayedStats(petDoc)
-  const inventory = current.inventory || []
-
-  if (itemId && !isSceneSelection) {
-    const itemConfig = PET_SHOP.find(item => item.id === itemId)
-    const hasItem = inventory.some(i => i.id === itemId && i.type === 'furniture')
-      && itemConfig
-      && (isSceneFurnitureSlot
-        ? itemConfig.slot === sceneSlotMatch[2] && itemConfig.scene === sceneSlotMatch[1]
-        : itemConfig.slot === slot)
-    if (!hasItem) throw new Error('储物箱中未拥有该插槽家具')
-  }
-
-  const slots = { ...(current.slots || DEFAULT_PET.slots), [slot]: itemId || '' }
-  if (isSceneFurnitureSlot) {
-    const matchingItem = PET_SHOP.find(item => item.id === itemId)
-    if (!matchingItem) throw new Error('家具不存在')
-    slots.scene = sceneSlotMatch[1]
-  }
-  const myName = me.nickname || '宝宝'
-  const itemConfig = itemId ? PET_SHOP.find(i => i.id === itemId) : null
-  const logText = itemId
-    ? `${myName} 为${itemConfig && itemConfig.scene === 'bathroom' ? '卫生间' : itemConfig && itemConfig.scene === 'outdoor' ? '室外' : itemConfig && itemConfig.scene === 'bedroom' ? '卧室' : '客厅'}摆放了【${itemConfig ? itemConfig.name : '新装饰'}】`
-    : `${myName} 卸下了装饰`
-
+  const slots = { ...(current.slots || DEFAULT_PET.slots), scene }
   const updateData = {
     slots,
     updatedAt: db.serverDate()
-  }
-
-  // 纯场景切换不计入伴侣动态提示与足迹历史
-  if (!isSceneSelection) {
-    const footprints = (current.footprints || []).slice(0, 14)
-    footprints.unshift({
-      id: 'fp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      user: myName,
-      action: 'equip',
-      text: logText,
-      time: Date.now()
-    })
-    updateData.footprints = footprints
-    updateData.lastActionUser = myName
-    updateData.lastActionText = logText
   }
 
   await db.collection('pets').doc(petDoc._id).update({ data: updateData })
@@ -840,7 +631,7 @@ async function petEquipSlot(event, ctx) {
     code: 0,
     data: {
       pet: { ...current, ...updateData },
-      logText: isSceneSelection ? '' : logText
+      logText: ''
     }
   }
 }
@@ -911,152 +702,13 @@ async function petGameFinish(event, ctx) {
   }
 }
 
-// 7. 发起进化申请（单方在经验满+健康达标时发起）
-async function petRequestEvolve(event, ctx) {
-  const { OPENID } = ctx
-  const me = await getUserByOpenid(OPENID)
-  if (!me) throw new Error('用户不存在')
-  const roomId = me.roomId
-
-  const res = await db.collection('pets').where({ roomId }).limit(1).get()
-  const petDoc = res.data[0]
-  if (!petDoc) throw new Error('宠物不存在')
-
-  const current = calcDecayedStats(petDoc)
-  const stageCfg = STAGES[current.stage] || STAGES.egg
-
-  if (!stageCfg.nextStage) {
-    throw new Error('宠物已经是完全体终极形态啦！')
-  }
-  if (current.exp < current.maxExp) {
-    throw new Error('经验值尚未蓄满，继续陪伴成长吧！')
-  }
-  if (current.health < HEALTH_THRESHOLD) {
-    throw new Error(`健康度当前仅为 ${current.health}%，需照料至 ${HEALTH_THRESHOLD}% 以上方可蜕变进化！`)
-  }
-
-  const myName = me.nickname || '宝宝'
-  const updateData = {
-    evolveRequested: true,
-    evolveRequestBy: OPENID,
-    lastActionText: `${myName} 已经发起了进化仪式！等待另一半共同见证...`,
-    updatedAt: db.serverDate()
-  }
-
-  await db.collection('pets').doc(petDoc._id).update({ data: updateData })
-
-  return {
-    code: 0,
-    data: {
-      pet: { ...current, ...updateData },
-      msg: '已发起进化邀请！等待 TA 确认共同见证蜕变瞬间！'
-    }
-  }
-}
-
-// 5. 确认进化（另一方确认，完成形态蜕变，奖励状态全满！）
-async function petConfirmEvolve(event, ctx) {
-  const { OPENID } = ctx
-  const me = await getUserByOpenid(OPENID)
-  if (!me) throw new Error('用户不存在')
-  const roomId = me.roomId
-
-  const res = await db.collection('pets').where({ roomId }).limit(1).get()
-  const petDoc = res.data[0]
-  if (!petDoc) throw new Error('宠物不存在')
-
-  const current = calcDecayedStats(petDoc)
-  const stageCfg = STAGES[current.stage] || STAGES.egg
-  const nextStageKey = stageCfg.nextStage
-
-  if (!nextStageKey) throw new Error('已经是完全体了')
-  if (!current.evolveRequested) throw new Error('尚未发起进化仪式')
-
-  const roomUsers = await getRoomUsers(roomId)
-  const isSolo = roomUsers.length <= 1
-
-  // 如果双人模式，必须由另一方确认（防止自己发起自己秒确认）
-  if (!isSolo && current.evolveRequestBy === OPENID) {
-    throw new Error('请等待 TA 点击确认，共同完成进化仪式哦~')
-  }
-
-  const nextStageCfg = STAGES[nextStageKey]
-  const myName = me.nickname || '宝宝'
-  const logText = `🎉 共同见证蜕变为【${nextStageCfg.name}】！`
-
-  const footprints = (current.footprints || []).slice(0, 14)
-  footprints.unshift({
-    id: 'fp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-    user: myName,
-    action: 'evolve',
-    text: logText,
-    time: Date.now()
-  })
-
-  // 阶段进化奖励：所有状态全部重置为 100 满值！
-  const evolveData = {
-    stage: nextStageKey,
-    stageIndex: nextStageCfg.stageIndex,
-    maxExp: nextStageCfg.maxExp,
-    exp: 0,
-    hunger: 100,
-    mood: 100,
-    cleanliness: 100,
-    energy: 100,
-    health: 100,
-    actionState: 'surprise',
-    evolveRequested: false,
-    evolveRequestBy: '',
-    lastActionUser: myName,
-    lastActionText: logText,
-    footprints,
-    updatedAt: db.serverDate()
-  }
-
-  await db.collection('pets').doc(petDoc._id).update({ data: evolveData })
-
-  return {
-    code: 0,
-    data: {
-      pet: { ...current, ...evolveData },
-      stageConfig: nextStageCfg,
-      congratulationText: `🎉 恭喜！萌宠成功进化至【${nextStageCfg.name}】！全属性已恢复满格奖励！`
-    }
-  }
-}
-
-// 6. 重命名
-async function petRename(event, ctx) {
-  const { OPENID } = ctx
-  const { name } = event
-  const newName = String(name || '').trim().slice(0, 10)
-  if (!newName) throw new Error('名字不能为空')
-  await checkText(newName, { openid: OPENID, scene: 1 })
-
-  const me = await getUserByOpenid(OPENID)
-  if (!me) throw new Error('用户不存在')
-
-  const res = await db.collection('pets').where({ roomId: me.roomId }).limit(1).get()
-  const petDoc = res.data[0]
-  if (!petDoc) throw new Error('宠物不存在')
-
-  await db.collection('pets').doc(petDoc._id).update({
-    data: {
-      name: newName,
-      updatedAt: db.serverDate()
-    }
-  })
-
-  return { code: 0, data: { name: newName } }
-}
-
-// 7. 【开发者模式】测试与快速切换阶段/状态（调试完成后可随时取消）
+// 7. 【开发者模式】测试与快速切换状态（调试完成后可随时取消）
 async function petDevSet(event, ctx) {
   const { OPENID } = ctx
   const me = await getUserByOpenid(OPENID)
   if (!me) throw new Error('用户不存在')
 
-  const { stage, health, hunger, mood, cleanliness, energy, exp, actionState, coins, coinsDelta, reset } = event
+  const { health, hunger, mood, cleanliness, energy, actionState, coins, coinsDelta, reset } = event
   const updateData = { updatedAt: db.serverDate() }
 
   // 清空/彻底删除数据库中的宠物记录并重新初始化
@@ -1079,20 +731,11 @@ async function petDevSet(event, ctx) {
     }
   }
 
-  if (stage && STAGES[stage]) {
-    const stageCfg = STAGES[stage]
-    updateData.stage = stageCfg.key
-    updateData.stageIndex = stageCfg.stageIndex
-    updateData.maxExp = stageCfg.maxExp
-    updateData.evolveRequested = false
-    updateData.evolveRequestBy = ''
-  }
   if (health !== undefined) updateData.health = Math.max(0, Math.min(100, Number(health)))
   if (hunger !== undefined) updateData.hunger = Math.max(0, Math.min(100, Number(hunger)))
   if (mood !== undefined) updateData.mood = Math.max(0, Math.min(100, Number(mood)))
   if (cleanliness !== undefined) updateData.cleanliness = Math.max(0, Math.min(100, Number(cleanliness)))
   if (energy !== undefined) updateData.energy = Math.max(0, Math.min(100, Number(energy)))
-  if (exp !== undefined) updateData.exp = Number(exp)
   if (coins !== undefined) updateData.coins = Number(coins)
   if (coinsDelta !== undefined) {
     const delta = Number(coinsDelta)
@@ -1125,8 +768,5 @@ module.exports = {
   petUseItem,
   petEquipSlot,
   petGameFinish,
-  petRequestEvolve,
-  petConfirmEvolve,
-  petRename,
   petDevSet,
 }

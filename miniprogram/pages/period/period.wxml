@@ -11,17 +11,20 @@
       <view class="care-status-icon">
         <text wx:if="{{status === 'during'}}">🌸</text>
         <text wx:elif="{{status === 'approaching'}}">🍵</text>
+        <text wx:elif="{{status === 'delayed'}}">🌙</text>
         <text wx:else>✨</text>
       </view>
       <view class="care-status-info">
         <view class="care-main-title">
           <text wx:if="{{status === 'during'}}">这几天请多照顾宝宝 💕</text>
           <text wx:elif="{{status === 'approaching'}}">宝宝生理期快到啦 (约{{daysToNext}}天后)</text>
+          <text wx:elif="{{status === 'delayed'}}">宝宝生理期已推迟 {{daysOverdue}} 天</text>
           <text wx:else>宝宝目前状态平稳 🌸</text>
         </view>
         <view class="care-sub-desc">
           <text wx:if="{{status === 'during'}}">今日生理期第 {{dayInPeriod}} 天 · 容易疲惫脆弱，多抱抱TA</text>
           <text wx:elif="{{status === 'approaching'}}">预计 {{nextStartDate}} 来临 · 提前备好红糖温水与暖宝宝</text>
+          <text wx:elif="{{status === 'delayed'}}">多陪陪TA，别让TA太累 · 留意身体状况</text>
           <text wx:else>下次预计 {{nextStartDate}} · 每天都要好心情</text>
         </view>
       </view>
@@ -99,11 +102,12 @@
       <view class="cdc-main">
         <text class="cdc-badge" wx:if="{{status === 'during'}}">经期第 {{dayInPeriod}} 天</text>
         <text class="cdc-badge" wx:elif="{{status === 'approaching'}}">预计 {{daysToNext}} 天后到访</text>
+        <text class="cdc-badge" wx:elif="{{status === 'delayed'}}">已推迟 {{daysOverdue}} 天</text>
         <text class="cdc-badge" wx:else>平稳期</text>
 
         <view class="cdc-center-text">
-          <text class="cdc-large-num">{{status === 'during' ? dayInPeriod : (daysToNext > 0 ? daysToNext : 0)}}</text>
-          <text class="cdc-unit">{{status === 'during' ? '天' : '天后到访'}}</text>
+          <text class="cdc-large-num">{{status === 'during' ? dayInPeriod : (status === 'delayed' ? daysOverdue : (daysToNext > 0 ? daysToNext : 0))}}</text>
+          <text class="cdc-unit">{{status === 'during' || status === 'delayed' ? '天' : '天后到访'}}</text>
         </view>
 
         <view class="cdc-pred-row">
@@ -118,7 +122,7 @@
       <!-- 快速标记今日经期开始 -->
       <view class="cdc-quick-btn" bindtap="openRecordModal">
         <text class="cqb-icon">🩸</text>
-        <text>{{status === 'during' ? '更新经期状态' : '姨妈今天来了'}}</text>
+        <text>{{status === 'during' ? '记录今日状态' : '姨妈今天来了'}}</text>
       </view>
     </view>
 
@@ -133,16 +137,14 @@
         <text>暂无经期历史记录，点击上方按钮开启记录~</text>
       </view>
       <view wx:else class="history-list">
-        <view class="history-item" wx:for="{{records}}" wx:key="recordedAt">
+        <view class="history-item" wx:for="{{records}}" wx:key="startDate">
           <view class="hi-left">
             <view class="hi-dot"></view>
             <text class="hi-date">{{item.startDate}}</text>
           </view>
           <view class="hi-right">
-            <text class="hi-tag" wx:if="{{item.painLevel === 1}}">轻微隐痛</text>
-            <text class="hi-tag warning" wx:elif="{{item.painLevel === 2}}">明显痛经</text>
-            <text class="hi-tag danger" wx:elif="{{item.painLevel === 3}}">严重痛经</text>
-            <text class="hi-tag" wx:else>无痛感</text>
+            <text class="hi-tag {{item.painClass}}">{{item.painLabel}}</text>
+            <view class="hi-more" data-index="{{index}}" catchtap="onRecordMore">⋯</view>
           </view>
         </view>
       </view>
@@ -153,11 +155,11 @@
   <view class="modal-mask {{showRecordModal ? 'show' : ''}}" bindtap="closeRecordModal">
     <view class="modal-content" catchtap="preventBubble">
       <view class="modal-header">
-        <text class="modal-title">记录生理期</text>
+        <text class="modal-title">{{editingRecord ? '修改经期记录' : '记录生理期'}}</text>
         <view class="modal-close" bindtap="closeRecordModal">✕</view>
       </view>
 
-      <view class="form-title">起始日期</view>
+      <view class="form-title">记录日期</view>
       <picker mode="date" value="{{recordDate}}" bindchange="onRecordDateChange">
         <view class="date-picker-row">
           <text class="dpr-icon">📅</text>
@@ -167,13 +169,10 @@
 
       <view class="form-title">痛经程度</view>
       <view class="chip-row">
-        <view class="cr-chip {{painLevel === 0 ? 'active' : ''}}" bindtap="selectPain" data-val="{{0}}">没感觉</view>
-        <view class="cr-chip {{painLevel === 1 ? 'active' : ''}}" bindtap="selectPain" data-val="{{1}}">轻微隐痛</view>
-        <view class="cr-chip {{painLevel === 2 ? 'active' : ''}}" bindtap="selectPain" data-val="{{2}}">小腹坠痛</view>
-        <view class="cr-chip {{painLevel === 3 ? 'active' : ''}}" bindtap="selectPain" data-val="{{3}}">难受躺平</view>
+        <view wx:for="{{painOptions}}" wx:key="value" class="cr-chip {{painLevel === item.value ? 'active' : ''}}" bindtap="selectPain" data-val="{{item.value}}">{{item.label}}</view>
       </view>
 
-      <button class="submit-btn" bindtap="submitPeriodRecord" loading="{{submitting}}">保存记录 💕</button>
+      <button class="submit-btn" bindtap="submitPeriodRecord" loading="{{submitting}}">{{editingRecord ? '保存修改' : '保存记录 💕'}}</button>
     </view>
   </view>
 

@@ -60,6 +60,11 @@ page {
   color: #1B5E20;
 }
 
+.care-banner.delayed {
+  background: linear-gradient(135deg, #E1F5FE 0%, #81D4FA 100%);
+  color: #01579B;
+}
+
 .care-status-icon {
   font-size: 56rpx;
   line-height: 1;
@@ -218,6 +223,11 @@ page {
   border-color: #F48FB1;
 }
 
+.cycle-dashboard-card.delayed {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F3FAFE 100%);
+  border-color: #90CAF9;
+}
+
 .cdc-main {
   display: flex;
   flex-direction: column;
@@ -369,6 +379,23 @@ page {
 .hi-tag.danger {
   background: #FFEBEE;
   color: #C62828;
+}
+
+.hi-right {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.hi-more {
+  width: 44rpx;
+  height: 44rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #C7B4A6;
+  font-size: 28rpx;
+  line-height: 1;
 }
 
 /* Modal */

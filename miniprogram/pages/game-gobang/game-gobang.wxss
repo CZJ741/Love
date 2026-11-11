@@ -1,0 +1,181 @@
+.gb-page {
+  padding: 24rpx 20rpx 60rpx;
+  background-color: #FFEBED;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.gb-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+  padding: 0 8rpx;
+}
+.gb-back {
+  display: flex;
+  align-items: center;
+  color: #7A604D;
+  font-size: 24rpx;
+  font-weight: 600;
+  width: 140rpx;
+}
+.gb-back-arrow {
+  font-size: 40rpx;
+  line-height: 1;
+  margin-right: 4rpx;
+  color: #F48FB1;
+  font-weight: bold;
+}
+.gb-title {
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #5A4636;
+}
+.gb-nav-slot {
+  width: 140rpx;
+}
+
+.gb-turn {
+  text-align: center;
+  font-size: 24rpx;
+  color: #A89282;
+  font-weight: 600;
+  margin-bottom: 14rpx;
+}
+.gb-turn-mine {
+  color: #4CAF50;
+}
+
+.gb-board-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20rpx;
+}
+.gb-board {
+  position: relative;
+  width: 690rpx;
+  height: 690rpx;
+  background: linear-gradient(135deg, #F7DFB5 0%, #E8C48E 100%);
+  border-radius: 20rpx;
+  box-shadow: 0 8rpx 24rpx rgba(150, 110, 60, 0.25);
+  border: 6rpx solid #C99B5F;
+  box-sizing: border-box;
+}
+/* 网格层：四边按路数内缩，线、星、子共用同一套百分比坐标，边缘棋子不会溢出棋盘 */
+.gb-grid {
+  position: absolute;
+}
+/* 网格线由元素绘制，第 0 条与最后一条都存在，不会像 repeating-linear-gradient 那样被裁掉 */
+.gb-line {
+  position: absolute;
+  background: rgba(120, 80, 40, 0.38);
+}
+.gb-line-v {
+  top: 0;
+  bottom: 0;
+  width: 1rpx;
+}
+.gb-line-h {
+  left: 0;
+  right: 0;
+  height: 1rpx;
+}
+.gb-star {
+  position: absolute;
+  width: 10rpx;
+  height: 10rpx;
+  margin-left: -5rpx;
+  margin-top: -5rpx;
+  background: #6B4A26;
+  border-radius: 50%;
+}
+/* 点击区边长等于格距，整盘无缝可点 */
+.gb-point {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+.gb-stone {
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+/* 15 路：内容区 678rpx，内缩 24rpx 后 14 格每格 45rpx */
+.gb-board-15 .gb-grid {
+  left: 24rpx;
+  top: 24rpx;
+  right: 24rpx;
+  bottom: 24rpx;
+}
+.gb-board-15 .gb-point {
+  width: 45rpx;
+  height: 45rpx;
+  margin-left: -22.5rpx;
+  margin-top: -22.5rpx;
+}
+.gb-board-15 .gb-stone {
+  width: 40rpx;
+  height: 40rpx;
+}
+.gb-board-15 .gb-cursor {
+  width: 36rpx;
+  height: 36rpx;
+}
+.gb-stone-black {
+  background: radial-gradient(circle at 32% 28%, #666 0%, #111 62%);
+  box-shadow: 0 3rpx 6rpx rgba(0, 0, 0, 0.4);
+}
+.gb-stone-white {
+  background: radial-gradient(circle at 32% 28%, #FFFFFF 0%, #D6D6D6 68%);
+  box-shadow: 0 3rpx 6rpx rgba(0, 0, 0, 0.25);
+  border: 1rpx solid #BBB;
+}
+.gb-stone-last {
+  box-shadow: 0 0 0 4rpx rgba(244, 143, 177, 0.85);
+}
+.gb-cursor {
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  background: rgba(244, 143, 177, 0.45);
+  border: 3rpx dashed #EC407A;
+  box-sizing: border-box;
+}
+
+.gb-pending {
+  text-align: center;
+  font-size: 22rpx;
+  color: #E65100;
+  background: #FFF3E0;
+  border-radius: 16rpx;
+  padding: 12rpx 0;
+  margin-bottom: 16rpx;
+  font-weight: 700;
+}
+
+.gb-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 4rpx;
+}
+.gb-btn {
+  flex: 1;
+  text-align: center;
+  border-radius: 20rpx;
+  padding: 22rpx 0;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+.gb-btn-ghost {
+  background: rgba(255, 255, 255, 0.9);
+  color: #7A604D;
+  border: 2rpx solid #F2DCE3;
+}
+.gb-btn-main {
+  background: linear-gradient(135deg, #F48FB1 0%, #EC407A 100%);
+  color: #FFFFFF;
+  box-shadow: 0 6rpx 16rpx rgba(236, 64, 122, 0.28);
+}

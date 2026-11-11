@@ -1,0 +1,11 @@
+{
+  "navigationBarTitleText": "五子棋",
+  "navigationBarBackgroundColor": "#F48FB1",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#FFEBED",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "game-player-bar": "/components/game-player-bar/index",
+    "game-result-card": "/components/game-result-card/index"
+  }
+}

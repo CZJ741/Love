@@ -4,21 +4,23 @@
 基于微信小程序原生框架与微信云开发的双人情侣专属互动空间（“子&然 小窝”），集成积分奖惩激励、约会盲盒、反向合影拼图、食物转盘及恋爱时光轴等功能。
 
 ## 2. 当前进度
-- **正在做的任务**：落地两大情侣核心互动功能「恋爱清单（100件事）」与「生理期/健康关怀」：
-  - **恋爱清单 / 100件事**：
-    - 精选预置情侣浪漫 100 件事库（涵盖浪漫约会、日常温情、旅行足迹、奇趣挑战四大分类），支持双人共同点亮进度与追加自定义愿望；
-    - 支持上传真实照片凭证（阶梯压缩 + 云存储）与写下甜蜜回忆心得（微信内容安全 `checkText` / `checkImages` 审核）；
-    - 结合 Canvas 2D 离屏生成高品质成就打卡海报，支持一键保存至手机相册分享；
-  - **生理期 / 健康关怀**：
-    - 女生端：生理期起始打卡、痛经程度与心情记录、个性化周期设置（周期天数、经期天数）、智能预测下次来临时间；
-    - 男生端：差异化展示暖心关怀（温情提示“这几天请多照顾宝宝 💕”），提供避坑暖男指南，支持一键快捷送出关怀（送红糖水、揉肚抱抱、暖宝宝等）；
-    - 首页动态联动：经期中或临近预测（前1~3天）时，主页顶部浮现轻量暖心胶囊；
-  - **首页九宫格布局**：功能网格扩充为标准的 3×3 九宫格（任务打卡、约会盲盒、合影挑战、今天吃啥、查找定位、萌宠宝贝、小金库AA、恋爱清单、经期关怀），视觉完美对称平衡。
-- **完成到哪一步**：云函数 `cloudfunctions/api/lovelist.js`、`period.js` 及前端页面 `pages/lovelist`、`pages/period`、首页入口改造代码已全部完成编写并自检通过。
+- **正在做的任务**：重构「双人游戏大厅」——删除中国象棋与国际象棋，保留五子棋/围棋，引入翻牌配对与默契问答两款轻量休闲游戏，并把所有对局改成「大厅 + 4 个独立对局页 + 请求-同意」架构：
+  - **规则引擎与 I/O 解耦**：新增 `cloudfunctions/api/game/rules/`（`gobangRules.js` / `weiqiRules.js` / `matchRules.js` / `quizRules.js`），纯函数、不依赖 `wx-server-sdk`，可直接跑单测；
+  - **统一对局 schema**：`status: waiting|playing|finished|draw`、`winner: player1|player2|draw`、`currentTurn`、`blackRole`、`round`、`pendingRequest`、`seriesRecorded`；
+  - **请求-同意模型**：悔棋、重开不再一方单方面改动共享状态，改为写 `pendingRequest`（10 分钟 TTL），对方同意才生效，发起人可撤回；
+  - **服务端裁剪视图**：`buildPublicGame` 不下发翻牌未揭晓的牌面、问答的正确答案与对方未揭晓的答案，防抓包作弊；
+  - **系列赛**：`game_series` 记录比分/连胜；**游戏不产出也不转移情侣积分**（原「愿赌服输」送分已整块删除）；
+  - **导航**：首页「双人游戏大厅」入口带「N 步待走」角标，大厅按服务端返回的状态文案渲染四张卡片。
+- **本轮同时完成**：「今天吃什么」转盘改为房间内双人共享——清单与抽奖结果都存云端（`food_wheels` 集合，每房间一条，`_id` 直接用 roomId），服务端随机定结果，弹窗打开期间 2 秒轮询同步；老用户本地 `custom_food_list` 在首次打开时一次性迁移上云。
+- **完成到哪一步**：云函数 `cloudfunctions/api/game/` 目录与前端 `pages/game`（大厅）、`pages/game-gobang`、`pages/game-weiqi`、`pages/game-match`、`pages/game-quiz` 已全部完成；`game.js`（旧 1186 行含象棋规则）已删除；单测 17 项 + 端到端 mock 26 项 + 转盘 20 项全部通过。
 - **下一步该做什么**：
-  1. 在微信开发者工具中重新上传并部署 `cloudfunctions/api` 云函数；
-  2. 在小程序前端进入「家」页面，点击体验「恋爱清单」与「经期关怀」。
+  0. **必须先重新部署 `cloudfunctions/api`**：本轮新增 `foodWheel.js` 与 `food_wheels` 集合，删除了 `gameSendReward` 路由，未部署则转盘会报「未知操作」、对局页仍在等已删除的送分接口；
+  1. 在微信开发者工具中重新上传并部署 `cloudfunctions/api` 云函数（`index.js` 路由已变更：移除 `gameToggleFreeMode`、`gameSendReward`，新增 `gameResolveRequest` / `gameMatchFlip` / `gameQuizSubmit` / `foodWheelGet` / `foodWheelSpin` / `foodWheelAddItem` / `foodWheelRenameItem` / `foodWheelRemoveItem`）；
+  2. 控制台清理旧对局数据（**零代码**）：云开发控制台 → 数据库 → `board_games` 集合，按 `gameType` 删除 `xiangqi` 与 `chess` 的文档；
+  3. 首次部署后进入任意一款游戏各走一步，确认 `game_series` 集合自动创建；打开「今天吃啥」转一次，确认 `food_wheels` 集合自动创建；
+  4. 真机双端验证：①请求-同意悔棋；②对局结束后不再出现「愿赌服输」按钮；③A 端转盘转动 → B 端 2 秒内自动转到同一结果。
 - **已知阻塞**：无。
+- **未做但已评估**：「轮到你」订阅消息推送需要在小程序后台配置模板 ID，属零代码配置项，本轮只做了首页角标 + 大厅状态提示。
 
 ## 3. 项目结构树
 ```text
@@ -46,6 +48,13 @@
 | **反向合影拼图** | `miniprogram/pages/puzzle/` | 每日双人奇怪视角拍摄与九宫格默契拼合 | `takePhoto()`, `generatePuzzle()`, `fetchPuzzleStatus()` |
 | **恋爱时光轴** | `miniprogram/pages/moments/` | 私密生活点滴记录、照片及留言上传展示 | `loadMoments()`, `publish()` |
 | **个人与统计** | `miniprogram/pages/stats/` | 互动热力图、纪念日及个人资料配置 | `saveProfile()`, `loadStats()` |
+| **游戏大厅** | `miniprogram/pages/game/` | 四款游戏卡片、状态文案与「轮到你」提示 | `refresh()`, `selectGame()` |
+| **棋类对局（五子棋/围棋）** | `cloudfunctions/api/game/stone.js` + `pages/game-gobang`、`pages/game-weiqi` | 落子、停一手、认输、悔棋（请求-同意）、数子结算 | `gameStoneMove`, `gamePass`, `gameResign`, `gameUndo` |
+| **休闲对局（翻牌/问答）** | `cloudfunctions/api/game/casual.js` + `pages/game-match`、`pages/game-quiz` | 轮流翻牌配对、各自作答后揭晓一致率 | `gameMatchFlip`, `gameQuizSubmit` |
+| **对局生命周期** | `cloudfunctions/api/game/lifecycle.js` | 开局/应战、重开、请求处理、系列赛（不含积分） | `gameGet`, `gameReset`, `gameResolveRequest` |
+| **今天吃什么** | `cloudfunctions/api/foodWheel.js` + `pages/home` 转盘弹窗 | 房间共享的食物清单与抽奖结果，服务端随机 | `foodWheelGet`, `foodWheelSpin`, `foodWheelAddItem`, `foodWheelRenameItem`, `foodWheelRemoveItem` |
+| **游戏规则引擎** | `cloudfunctions/api/game/rules/` | 纯函数规则（无 I/O，可单测） | `checkWin`, `applyMove`, `flip`, `scoreRound` |
+| **对局会话与展示** | `miniprogram/utils/gameSession.js`、`miniprogram/utils/gameDisplay.js`、`miniprogram/utils/chessBoard.js` | 加载/watch/轮询兜底/动作提交与 payload 净化；结果文案纯函数；棋盘坐标与翻转 | `createGameSession`, `sanitize`, `resultCard`, `toDisplayBoard`, `starPoints` |
 
 ## 5. 关键约定
 - **包管理**：
@@ -57,9 +66,78 @@
   - 页面命名采用全小写短横线或单动词（如 `tx-history`、`datebox`）。
   - CSS 布局尺寸统一使用 `rpx`。
 - **测试命令**：
-  - 待补充（当前依赖微信开发者工具调试器与真机预览）。
+  - `node --test tests/gameRules.test.js`（游戏规则引擎，17 项：五子棋胜负、围棋提子/禁自杀/打劫/数子、翻牌配对与换手、问答计分）；
+  - `node --test tests/petGame.test.js`（萌宠接金币纯逻辑引擎单测）；
+  - `node tests/foodWheel.test.js`（今天吃什么共享转盘，20 项：默认清单播种、双人共享同一文档、本地清单迁移、服务端随机、增删改与最少 2 项限制）；
+  - `node tests/mockFlow.js`（内存假 db 驱动真实云函数 handler 的端到端演练，26 项断言，不连真库）；
+  - 其余交互依赖微信开发者工具调试器与真机预览。
 
 ## 6. 最近改动记录
+- **2026-11-11**：去掉游戏积分收益，「今天吃什么」改为房间内双人同步：
+  - **删除「愿赌服输」**：游戏不再产出也不转移情侣积分。移除云函数 `gameSendReward`（含 `earn`/`deductUser` 调用）、路由、对局文档里的 `rewardSent` 字段、视图里的 `canSendReward`，以及 `game-result-card` 的送分按钮与三个对局页的 `onReward`；单测同步替换为「胜负不影响双方积分」断言；
+  - **转盘上云**：新增 `cloudfunctions/api/foodWheel.js` 与 `food_wheels` 集合（每房间一条，文档 `_id` 直接用 `roomId`，避免双方同时首次打开各建一条）。清单与抽奖结果都按房间共享，抽奖改由**服务端**随机决定并落库，双方看到同一个答案；结果记为本次转出者（`byOpenid` / `byName` / `at`）；
+  - **前端同步**：`pages/home` 转盘弹窗打开期间每 2 秒轮询，TA 转动后这边自动转到同一结果并标注「TA 抽的」，关闭/切后台立即停止轮询；弹窗打开时的历史结果直接摆到位，不做多余的转动动画；正在转动时不吃轮询插队；
+  - **老数据迁移**：首次打开时若文档不存在，用本地 `custom_food_list` 播种一次并清掉本地键，用户已有的自定义清单不会丢；之后清单只认云端；
+  - **新增单测** `tests/foodWheel.test.js` 20 项全通过（默认播种、共享同一文档、迁移不覆盖、服务端随机、增删改、最少 2 项、无档案拦截）。
+- **2026-11-09**：重做五子棋/围棋棋盘渲染，修复坐标系错位：
+  - **13 路围棋错位**：原先只写了 `.gb-board-9` / `.gb-board-19` 的网格规则，13 路（默认路数）继承 15 路的 14 分隔网格线，与 13 路棋子只有 3 个点重合；
+  - **网格线改元素绘制**：不再用 `repeating-linear-gradient`，改为 `gridLines(size)` 生成横竖各 `size` 条线元素，第 0 条与最后一条都在，彻底解决右/下边缺线；
+  - **新增 `.gb-grid` 内缩层**：线、星位、棋子共用同一套百分比坐标，最外圈棋子不再溢出棋盘（原先 `left:0%` 导致边缘子画到盘外）；
+  - **修复底色被吃掉**：`background-image` 的网格渐变覆盖了 `background` 的木纹渐变，棋盘实际透明；网格改元素后木纹底正常显示；
+  - **点击死区消除**：点击区边长等于格距（9 路 76rpx、13 路 52rpx、15 路 45rpx、19 路 36rpx），整盘无缝可点；
+  - **星位按标准布局**：15 路五子棋改为 5 星（原全组合误画 9 星）；围棋 9/13 路 5 星、19 路 9 星，删除被提前分支遮蔽的死常量；
+  - **纯函数化**：`chessBoard.js` 导出 `gridLines / starPoints / pointStyle / displayCoord`，坐标计算不再散落在 WXML 的 `{{item.c * (100 / (boardSize - 1))}}` 里；修改仅涉及前端 4 个文件，**无需重新部署云函数**。
+- **2026-11-09**：重构双人游戏大厅，删除象棋类，引入两款轻量休闲游戏：
+  - **删除**：中国象棋（`xiangqi`）与国际象棋（`chess`）全部前后端代码，含原 1186 行 `cloudfunctions/api/game.js`、大厅内的象棋/棋盘渲染分支与 899 行对应对局样式；
+  - **新增两款休闲游戏**：`match` 翻牌配对（4×4 共 8 对，配对成功继续翻、失败换手）与 `quiz` 默契问答（20 题题库随机抽 5 题，双方各答后揭晓一致率与逐题对比）；
+  - **架构拆分**：`cloudfunctions/api/game.js` → `cloudfunctions/api/game/` 目录，按 `rules/`（纯规则）、`common.js`（身份/回合）、`view.js`（视图裁剪）、`lifecycle.js`（生命周期）、`stone.js`、`casual.js`、`assemble.js` 分层，纯规则单测 17 项通过；
+  - **请求-同意模型**：悔棋与重开改为写 `pendingRequest`（10 分钟 TTL），对方同意才生效，发起人可撤回，解决「一方单方面改动共享对局」；
+  - **服务端裁剪**：未揭晓的翻牌牌面、问答正确答案与对方未提交答案均不下发；
+  - **系列赛与愿赌服输**：新增 `game_series` 集合记录比分/连胜；输家可一键送 5 分给赢家（先扣款再入账，每局一次）；
+  - **页面结构**：大厅页（`pages/game`）+ 四个独立对局页；首页入口显示「N 步待走」角标；棋盘按执白一方自动翻转，落子改为「点哪落哪 + 2 秒可撤回」；
+  - **修复**：新局因 `status: waiting` 永远无法开始（`baseGameDoc` 统一为 `playing`）；重开时按调用者视角写 `player2Openid` 导致双方座位被写成同一人；问答结果明细固定把 player1 当成「我」；翻牌页比分在模板里做角色运算。
+  - **渲染层报错修复**（`FLOW_INITIAL_CREATION end but get FLOW_CREATE_NODE` / `Expected updated data but get first rendering data`）：
+    - 根因①：`game-player-bar`、`game-result-card` 在 `observers` 里 `setData`，对局页一创建就触发首屏创建阶段的渲染层框架错误。两个组件已**移除全部 observers 与 setData**，展示文案改为纯函数算好后由页面通过属性传入；
+    - 新增 `miniprogram/utils/gameDisplay.js`：纯函数 `resultCard(view, gameType)` 统一产出胜负文案/emoji/系列赛数字/连胜文案，四个对局页共用，页面侧不再做角色换算；
+    - 根因②：`setData` payload 形状在首屏与更新时不一致。`gameSession.js` 增加 `sanitize()`（剔除 `undefined` 字段、`Date` 转时间戳）；`view.js` 的 `buildGameView` 把 `...extra` 移到最前避免覆盖归一化后的 `series`；`assemble.js` 显式解构剔除 `series._id` 而非写成 `undefined`；大厅 `DEFAULT_CARDS` 字段集合固定；
+    - 根因③：下发数据过大且含敏感字段。`buildPublicGame` 改为白名单下发（剔除 `openid`、`Date` 时间戳、`koBoard` 与最多 120 张完整棋盘快照的 `history`，只留 `historyLength`），单局 payload 从约 72KB 降至 1.1~1.9KB；
+    - **棋盘渲染**：星位跟棋盘同步 180° 翻转（`displayCoord` 共用）；棋盘摊平为单层列表 + `wx:key="id"`，消除嵌套 `wx:for` 与失效的 `wx:key="r"/"c"`；悔棋按钮改用 `historyLength > 0` 判断。
+- **2026-11-06**：重做「萌宠接金币」小游戏，补齐可玩性与第三人称平面 2D 表现：
+  - **纯逻辑引擎**：新增 `miniprogram/utils/petGame.js`（生成/下落/碰撞/连击/难度/结算统计），随机数可注入、不依赖 `wx`；新增 `tests/petGame.test.js` 共 17 项单测，`node --test tests/petGame.test.js` 全部通过；
+  - **玩法**：60 秒 + 3 颗爱心；金币 +10、小鱼干 +30、星星 +60；3/6/10 连击对应 ×2/×3/×4 倍率；炸弹扣心、断连击并进入 1.2 秒无敌；难度随局内时间加快生成与下落、提高炸弹比例；同屏最多 5 个物件且生成点分散；
+  - **操控**：按住屏幕任意位置左右拖动，宠物带加速度平滑跟手；触控按游戏区实际边界换算（修复原先按整屏宽度计算导致的手指与宠物错位）；
+  - **表现**：三段纵深草地舞台、远景云与草坡、宠物背影（跑动起伏/摆尾/耳朵摆动/倾身/开心跳/受击闪烁）、掉落物投影与旋转、得分浮字、受击震动、爱心/倒计时/连击 HUD；
+  - **稳定性**：页面隐藏自动暂停并可继续；结算只执行一次、失败可重试；云端 `petGameFinish` 结算公式与每日 150 金币上限不变，无需重新部署云函数；
+  - **可开始性修复**：取消「体力低于 10 无法开始」的硬拦截，改为开始页提示「本局会消耗健康」并由云端结算扣健康；拖动触控改为独立透明触控层，位于开始/暂停/结算浮层之下，避免游戏区触摸捕获吞掉按钮点击；启动异常会输出错误并提示重试；
+- **2026-11-06**：收敛萌宠界面重复提示：
+  - 抚摸宠物、单件使用家具、一键使用家具成功后不再弹 `wx.showToast` 轻文本，仅保留宠物气泡与爱心/食物等动效；
+  - 移除废弃字段 `furnitureFeedback`，以及一键使用降级分支里仅为 Toast 服务的收益汇总计算；
+  - 修复页面未保存 `me` 导致自己的抚摸/家具动作被误判为伴侣动作、顶栏「伴侣动态」浮条重复提示的问题；现在只有伴侣的真实操作才会浮现；
+  - 错误、未解锁、冷却中等等必要提示保留。
+- **2026-11-05**：修复经期关怀「所选状态与历史不一致」并支持修改/删除打卡历史：
+  - **文案统一**：痛感等级收敛为单一文案源 `PAIN_OPTIONS`（没感觉/轻微隐痛/小腹坠痛/难受躺平），弹窗选项与历史标签共用，消除原先 2、3 档「小腹坠痛↔明显痛经」「难受躺平↔严重痛经」的错位；
+  - **状态纠偏**：最新记录所在的「连续日期段」视为同一次经期，`latestStartDate` 取该段起始日（连续打卡 3 天即「经期第 3 天」），删除/修改记录后自动重算；补记旧日期不再篡改当前状态；历史按日期降序排序、同日 upsert 去重，修复重复 key 与乱序；
+  - **历史编辑**：历史行尾新增「⋯」→ 修改记录 / 删除记录；修改复用打卡弹窗（预填日期与痛感），新增云端 `period_update_record`、`period_delete_record`；
+  - **逾期展示**：补齐 `delayed` 状态，女生端显示「已推迟 N 天」，男生端同步提示。
+- **2026-11-05**：清理萌宠半成品冗余代码，收敛为「单一小狗形态 + 场景家具 + 金币小游戏」：
+  - 移除四阶段进化体系：`STAGES`、经验累积、蛋/幼崽/成长期/完全体外观、进化仪式与相关云函数 action；
+  - 移除五大插槽家具系统（地毯/睡窝/墙饰/窗台/保障机）及 19 件不可用家具，保留静态地毯与场景切换（`slots.scene`）；
+  - 移除宠物改名（`petRename`）与首页旧版养成弹窗（`showPetModal` 死代码）；
+  - 衣柜恢复为普通卧室家具，删除「解锁换装入口」文案与特殊分支。
+- **2026-11-04**：时间轴新增「侧边栏 + 图库」：
+  - 顶部左上角新增菜单按钮，点击从左侧滑出侧边栏（遮罩点击或再次操作关闭）；
+  - 侧边栏第一栏为「统计」：篇数、文字总字数、图片总数，均由前端基于 moments 列表实时计算，无云端改动；
+  - 新增 `pages/gallery` 深色沉浸式图库页：按日期分组（大号日期 + 月年）展示日记照片，点击图片在该帖图片组下方展开/收起对应帖子文本（白色小字），再次点击收起；
+  - 将 `parseTs / parseDate` 抽取至 `miniprogram/utils/format.js` 统一复用。
+- **2026-11-03**：重构「小金库AA」对账可信度与记账体验（云端 `billing.js` + 前端 `pages/billing`）：
+  - **待结清明细可展开**：差额卡片下方新增「待结明细 N 笔」折叠面板，逐笔展示分类/备注/日期与「我应补 or 对方应补」金额，解决「看到的差额找不到来源」；
+  - **差额计算纠错**：未结清账单改为独立查询（不再受原 `limit(300)` 静默截断影响），月份匹配改为日期区间查询，排序移至内存，规避复合索引依赖；
+  - **结清记录与撤销**：新增 `settle_records` 集合（已加入 `ensureCollections` 自动建表），结清按批写入「谁补谁多少钱 + 笔数 + 时间」，账单明细保持干净；结清发起人可在 **24 小时内撤销**，撤销后这批账单回到待结清；
+  - **软删除**：账单删除改为标记 `deleted/deletedBy/deletedAt`，统计与结清计算均过滤，删除入口由常驻红字改为行尾「⋯」＋长按唤起 ActionSheet；
+  - **记账效率**：记住上次的分类/支付方/分摊方式（本地 Storage）、支持「再来一笔」以既有账单为模板复用备注与分类；
+  - **月度分类占比**：KPI 卡片下新增分类占比色带与图例（餐饮/约会/电影/礼物/居家/其他）；
+  - **弹窗真机可用性**：记账弹窗改为「标题 + 可滚动主体（62vh）+ 吸底保存区」，主体高度降至 66vh，适配 `safe-area-inset-bottom`，修复键盘弹出时保存按钮被顶出屏幕；页面开启下拉刷新。
+  - **新增云端 action**：`billing_settle_undo`；`billing_get` 出参新增 `pendingBills / categoryStats / settleRecords / pendingCount`。
 - **2026-10-17**：新增「恋爱清单（100件事）」与「生理期/健康关怀」功能，并将首页网格补全为 3×3 九宫格：
   - **恋爱清单**：精选 100 件浪漫小事库，支持分类筛选、完成打勾、上传照片凭证、写下回忆心得，并使用 Canvas 2D 导出拍立得成就海报保存相册；
   - **生理期关怀**：实现经期算法预测与倒计时，男生端展示温情照顾提醒与避坑指南，支持一键发送暖心关怀（送红糖水/揉肚抱抱），首页特殊时期联动浮现温馨胶囊；

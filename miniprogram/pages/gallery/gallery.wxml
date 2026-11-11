@@ -1,0 +1,31 @@
+<view class="gallery-page">
+  <view wx:if="{{loading}}" class="g-empty">
+    <text class="ge-icon">⏳</text>加载中...
+  </view>
+  <view wx:elif="{{!groups.length}}" class="g-empty">
+    <text class="ge-icon">🖼️</text>还没有照片
+  </view>
+  <block wx:else>
+    <block wx:for="{{groups}}" wx:key="key" wx:for-item="group">
+      <view class="g-date">
+        <text class="g-day">{{group.day}}</text>
+        <text class="g-month">{{group.monthYear}}</text>
+      </view>
+      <view class="g-post" wx:for="{{group.posts}}" wx:for-item="post" wx:key="id">
+        <view class="g-imgs c{{post.images.length > 3 ? 3 : post.images.length}}">
+          <view
+            wx:for="{{post.images}}"
+            wx:for-item="img"
+            wx:key="*this"
+            class="g-img-tile {{expandedId === post.id ? 'active' : ''}}"
+            data-id="{{post.id}}"
+            bindtap="toggleText"
+          >
+            <image class="g-img" src="{{img}}" mode="aspectFill" webp />
+          </view>
+        </view>
+        <text wx:if="{{expandedId === post.id && post.text}}" class="g-post-text" user-select>{{post.text}}</text>
+      </view>
+    </block>
+  </block>
+</view>

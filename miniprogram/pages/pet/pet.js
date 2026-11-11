@@ -2,13 +2,7 @@
 const api = require('../../lib/api')
 const { formatTxTime } = require('../../utils/format')
 const { PET_SHOP } = require('../../lib/constants')
-
-const NEXT_STAGE_NAMES = {
-  egg: '阶段二 · 幼崽期',
-  baby: '阶段三 · 成长期',
-  youth: '阶段四 · 完全体',
-  adult: '最高形态',
-}
+const PetGame = require('../../utils/petGame')
 
 const SCENES = [
   { id: 'living', name: '客厅', icon: '🛋️' },
@@ -55,7 +49,6 @@ Page({
     statusBarHeight: 24,
     pet: {
       name: '小糯米',
-      stage: 'egg',
       hunger: 90,
       mood: 90,
       cleanliness: 90,
@@ -63,40 +56,23 @@ Page({
       comfort: 90,
       physiology: 90,
       health: 95,
-      exp: 0,
-      maxExp: 100,
-      todayExp: 0,
       coins: 100,
       todayCoins: 0,
       actionState: 'normal',
       lastActionText: '萌宠正在温暖的小窝中...',
-      slots: { rug: '', bed: '', wall: '', window: '', facility: '', scene: 'living' },
+      slots: { scene: 'living' },
       inventory: [],
       freezeUntil: 0
     },
-    stageConfig: {
-      key: 'egg',
-      name: '萌宠蛋',
-      dailyExpLimit: 40,
-      maxExp: 100,
-      nextStage: 'baby'
-    },
-    nextStageName: '阶段二 · 幼崽期',
-    healthThreshold: 80,
-    canEvolve: false,
-    isWaitingPartnerConfirm: false,
-    isMyRequested: false,
     shopList: PET_SHOP || [],
     displayShopList: PET_SHOP || [],
     dailyCoinLimit: 150,
     scenes: SCENES,
     currentScene: 'living',
     currentSceneName: '客厅',
-    sceneFurniture: [],
     furnitureSceneTab: 'living',
     sceneItems: SCENE_LAYOUTS.living,
     selectedFurnitureId: '',
-    furnitureFeedback: '',
 
     // 伴侣同步与动态浮条
     partnerToast: '',
@@ -110,11 +86,25 @@ Page({
     shopTab: 'consumable', // 'consumable' | 'furniture'
 
     // 小游戏引擎状态
+    heartSlots: [0, 1, 2],
     gameRunning: false,
+    gamePaused: false,
+    gameSettling: false,
+    gameSettleFailed: false,
     gameScore: 0,
     gameItems: [], // 掉落物
-    catcherX: 50,  // 接金币小宠物横向百分比
+    gameFloats: [], // 得分/受击浮字
+    gameTimeLeft: 60,
+    gameTimePct: 100,
+    gameHearts: 3,
+    gameCombo: 0,
+    gameMultiplier: 1,
+    gamePetX: 50,
+    gamePetClass: 'is-idle',
+    gameShake: false,
     gameGameOver: false,
+    gameOverReason: '',
+    gameResult: null,
     earnedCoinsResult: null,
 
     // 开发者模式
@@ -133,8 +123,14 @@ Page({
     this._isPageLoaded = true
   },
 
+  onHide() {
+    // 退后台或切页时暂停游戏，避免定时器空转与离线偷跑分数
+    this.pauseGame()
+  },
+
   onUnload() {
     this._stopGameLoop()
+    this._gameState = null
   },
 
   onPullDownRefresh() {
@@ -151,11 +147,6 @@ Page({
         if (!res || requestId !== this._petFetchRequestId) return
         const {
           pet,
-          stageConfig,
-          healthThreshold,
-          canEvolve,
-          isWaitingPartnerConfirm,
-          isMyRequested,
           shopList,
           dailyCoinLimit
         } = res
@@ -208,17 +199,6 @@ Page({
         const activeScene = (this._switchingScene || this._sceneSaveDebounce)
           ? currentActiveScene
           : (SCENES.some(scene => scene.id === equippedScene) ? equippedScene : currentActiveScene)
-        const sceneSlotForId = id => {
-          const config = fullShop.find(shopItem => shopItem.id === id)
-          return config && config.scene ? config.scene : 'living'
-        }
-        const sceneFurniture = (processedPet.inventory || [])
-          .filter(item => item.type === 'furniture')
-          .map(item => {
-            const config = fullShop.find(shopItem => shopItem.id === item.id)
-            return config ? { ...config, equipped: true } : null
-          })
-          .filter(Boolean)
 
         const now = Date.now()
         const sceneItems = (SCENE_LAYOUTS[activeScene] || []).map(item => {
@@ -239,24 +219,11 @@ Page({
 
         this.setData({
           pet: processedPet,
+          me: res.me || this.data.me,
           currentScene: activeScene,
           currentSceneName: (SCENES.find(scene => scene.id === activeScene) || SCENES[0]).name,
           furnitureSceneTab: activeScene,
-          sceneFurniture,
           sceneItems,
-          visibleSlots: {
-            rug: sceneSlotForId(processedPet.slots && processedPet.slots.rug) === activeScene,
-            bed: sceneSlotForId(processedPet.slots && processedPet.slots.bed) === activeScene,
-            wall: sceneSlotForId(processedPet.slots && processedPet.slots.wall) === activeScene,
-            window: sceneSlotForId(processedPet.slots && processedPet.slots.window) === activeScene,
-            facility: sceneSlotForId(processedPet.slots && processedPet.slots.facility) === activeScene,
-          },
-          stageConfig: stageConfig || this.data.stageConfig,
-          nextStageName: NEXT_STAGE_NAMES[processedPet.stage] || '',
-          healthThreshold: healthThreshold || 80,
-          canEvolve: Boolean(canEvolve),
-          isWaitingPartnerConfirm: Boolean(isWaitingPartnerConfirm),
-          isMyRequested: Boolean(isMyRequested),
           shopList: fullShop,
           displayShopList,
           dailyCoinLimit: dailyCoinLimit || 150
@@ -280,10 +247,7 @@ Page({
   // 伴侣动态浮条自适应提示
   triggerPartnerToast(text) {
     if (!text || text.includes('切换到了')) return
-    const readableText = /为小窝插槽换上了/.test(text)
-      ? '小窝刚刚换上了新装饰！'
-      : text
-    this.setData({ partnerToast: readableText, showPartnerToast: true })
+    this.setData({ partnerToast: text, showPartnerToast: true })
     if (this._toastTimer) clearTimeout(this._toastTimer)
     this._toastTimer = setTimeout(() => {
       this.setData({ showPartnerToast: false })
@@ -305,16 +269,13 @@ Page({
     this.doQuickInteract(action)
   },
 
-  // 触发快速轻量互动抚摸
+  // 触发快速轻量互动抚摸：反馈只走宠物气泡，不再弹轻文本提示
   doQuickInteract(petAction = 'touch') {
     if (this.data.submitting) return
     this.setData({ submitting: true })
 
     api.call('petInteract', { petAction })
-      .then(res => {
-        if (res && res.replyText) {
-          wx.showToast({ title: res.replyText, icon: 'none' })
-        }
+      .then(() => {
         this.fetchPetData(true)
       })
       .catch(err => {
@@ -337,7 +298,16 @@ Page({
 
   closeModal() {
     this._stopGameLoop()
-    this.setData({ activeModal: null, gameRunning: false })
+    this._gameState = null
+    this._gameFinished = false
+    this.setData({
+      activeModal: null,
+      gameRunning: false,
+      gamePaused: false,
+      gameItems: [],
+      gameFloats: [],
+      gameShake: false
+    })
   },
 
   switchShopTab(e) {
@@ -352,25 +322,12 @@ Page({
     this._switchingScene = true
     this._targetScene = scene
 
-    const slots = { ...(this.data.pet.slots || {}), scene }
-    const findScene = id => {
-      const config = this.data.shopList.find(item => item.id === id)
-      return config && config.scene ? config.scene : 'living'
-    }
     this.setData({
       currentScene: scene,
       currentSceneName: (SCENES.find(item => item.id === scene) || SCENES[0]).name,
-      furnitureSceneTab: scene,
-      'pet.slots': slots,
-      visibleSlots: {
-        rug: findScene(slots.rug) === scene,
-        bed: findScene(slots.bed) === scene,
-        wall: findScene(slots.wall) === scene,
-        window: findScene(slots.window) === scene,
-        facility: findScene(slots.facility) === scene,
-      }
+      furnitureSceneTab: scene
     })
-    this.refreshSceneItems(scene, { ...this.data.pet, slots })
+    this.refreshSceneItems(scene)
 
     if (this._sceneSaveDebounce) clearTimeout(this._sceneSaveDebounce)
     this._sceneSaveDebounce = setTimeout(() => {
@@ -414,7 +371,7 @@ Page({
     const id = e.currentTarget.dataset.id
     const item = this.data.sceneItems.find(entry => entry.id === id)
     if (!item || item.kind !== 'furniture' || this.data.submitting) return
-    this.setData({ selectedFurnitureId: id, furnitureFeedback: item.benefit || '' })
+    this.setData({ selectedFurnitureId: id })
     if (!item.owned) {
       wx.showToast({ title: '先到商店解锁这件家具', icon: 'none' })
       this.setData({ activeModal: 'shop', shopTab: 'furniture', furnitureSceneTab: this.data.currentScene })
@@ -426,9 +383,8 @@ Page({
     }
     this.setData({ submitting: true })
     api.call('petUseFurniture', { furnitureId: id })
-      .then(res => {
+      .then(() => {
         try { wx.vibrateShort({ type: 'medium' }) } catch (_) {}
-        wx.showToast({ title: res.replyText || item.benefit, icon: 'none' })
         return this.fetchPetData(true)
       })
       .catch(err => wx.showToast({ title: err.message || '家具互动失败', icon: 'none' }))
@@ -465,9 +421,8 @@ Page({
 
     // 优先尝试云函数批量接口
     api.call('petBatchUseFurniture', {})
-      .then(res => {
+      .then(() => {
         try { wx.vibrateShort({ type: 'medium' }) } catch (_) {}
-        wx.showToast({ title: res.replyText || '已一键使用家具', icon: 'none', duration: 2500 })
         const petComp = this.selectComponent('#live2d-stage-pet')
         if (petComp && petComp.triggerActionFx) petComp.triggerActionFx('touch')
         return this.fetchPetData(true)
@@ -478,23 +433,8 @@ Page({
           const promises = readyFurnitures.map(item =>
             api.call('petUseFurniture', { furnitureId: item.id }).catch(() => null)
           )
-          return Promise.all(promises).then(results => {
-            const gains = {}
-            readyFurnitures.forEach(item => {
-              if (item.benefit) {
-                const parts = item.benefit.split('·').map(s => s.trim())
-                parts.forEach(p => {
-                  const m = p.match(/(饱食|心情|清洁|体力|舒适|生理)\s*\+(\d+)/)
-                  if (m) {
-                    const k = m[1], v = parseInt(m[2], 10)
-                    gains[k] = (gains[k] || 0) + v
-                  }
-                })
-              }
-            })
-            const summary = Object.keys(gains).map(k => `${k}+${gains[k]}`).join('、')
+          return Promise.all(promises).then(() => {
             try { wx.vibrateShort({ type: 'medium' }) } catch (_) {}
-            wx.showToast({ title: summary ? `已提升：${summary}` : '状态满满~', icon: 'none', duration: 2500 })
             const petComp = this.selectComponent('#live2d-stage-pet')
             if (petComp && petComp.triggerActionFx) petComp.triggerActionFx('touch')
             return this.fetchPetData(true)
@@ -617,103 +557,237 @@ Page({
       })
   },
 
-  // 6. 第三人称操控萌宠小游戏引擎（萌宠接金币躲炸弹）
+  // 6. 第三人称萌宠接金币：60 秒 / 3 颗爱心 / 连击倍率
   initMiniGame() {
+    this._stopGameLoop()
+    this._gameState = null
+    this._gameFinished = false
+    this._gameRect = null
+    this._floats = []
+    this._happyUntil = 0
+
+    const config = PetGame.DEFAULT_CONFIG
     this.setData({
       gameRunning: false,
+      gamePaused: false,
+      gameSettling: false,
+      gameSettleFailed: false,
       gameScore: 0,
       gameItems: [],
-      catcherX: 50,
+      gameFloats: [],
+      gameTimeLeft: Math.round(config.durationMs / 1000),
+      gameTimePct: 100,
+      gameHearts: config.hearts,
+      gameCombo: 0,
+      gameMultiplier: 1,
+      gamePetX: config.startX,
+      gamePetClass: 'is-idle',
+      gameShake: false,
       gameGameOver: false,
+      gameOverReason: '',
+      gameResult: null,
       earnedCoinsResult: null
     })
   },
 
   startMiniGame() {
-    const energy = (this.data.pet && this.data.pet.energy) || 0
-    if (energy < 10) {
-      return wx.showToast({ title: '小萌宠体力过低，让它在小窝歇一歇吧~', icon: 'none' })
+    if (!PetGame || typeof PetGame.createGame !== 'function') {
+      return wx.showToast({ title: '游戏模块未加载，请重新编译', icon: 'none' })
     }
 
-    this.setData({
-      gameRunning: true,
-      gameScore: 0,
-      gameItems: [],
-      catcherX: 50,
-      gameGameOver: false,
-      earnedCoinsResult: null
-    })
+    try {
+      this.initMiniGame()
+      this._gameState = PetGame.createGame()
+      this._gameFinished = false
+      this._gameRect = null
+      this._floats = []
+      this._happyUntil = 0
 
-    this._gameTick = 0
-    this._runGameLoop()
+      // 体力过低不再硬性拦截：云端结算会扣除健康，低体力仅作提示
+      this.setData({
+        gameRunning: true,
+        gamePaused: false,
+        gameSettling: false,
+        gameSettleFailed: false,
+        gameGameOver: false,
+        gameResult: null,
+        earnedCoinsResult: null
+      })
+
+      this._startGameLoop()
+      setTimeout(() => this._measureGameRect(), 0)
+    } catch (err) {
+      console.error('[pet game] 启动失败:', err)
+      this._stopGameLoop()
+      this._gameState = null
+      this.setData({ gameRunning: false, gamePaused: false })
+      wx.showToast({ title: '游戏启动失败，请重试', icon: 'none' })
+    }
   },
 
-  // 触控移动下方宠物接收器
-  onGameTouchMove(e) {
-    if (!this.data.gameRunning || this.data.gameGameOver) return
-    const touch = e.touches[0]
-    if (!touch) return
-    const sys = wx.getSystemInfoSync()
-    const screenWidth = sys.windowWidth || 375
-    let pct = (touch.clientX / screenWidth) * 100
-    pct = Math.max(10, Math.min(90, pct))
-    this.setData({ catcherX: pct })
-  },
-
-  _runGameLoop() {
+  pauseGame() {
+    if (!this.data.gameRunning || !this._gameState || this._gameState.over) return
     this._stopGameLoop()
-    this._gameInterval = setInterval(() => {
-      if (!this.data.gameRunning || this.data.gameGameOver) return
+    PetGame.releaseTarget(this._gameState)
+    this.setData({ gameRunning: false, gamePaused: true })
+  },
 
-      this._gameTick = (this._gameTick || 0) + 1
-      let { gameItems, gameScore, catcherX } = this.data
-      const updatedItems = []
+  resumeMiniGame() {
+    const state = this._gameState
+    if (!state || state.over) {
+      this.startMiniGame()
+      return
+    }
+    this.setData({ gameRunning: true, gamePaused: false })
+    this._startGameLoop()
+    wx.nextTick(() => this._measureGameRect())
+  },
 
-      // 周期性生成新的金币/星星/小鱼干/恶作剧障碍
-      if (this._gameTick % 6 === 0) {
-        const types = [
-          { type: 'coin', emoji: '🪙', pts: 10 },
-          { type: 'coin', emoji: '🪙', pts: 10 },
-          { type: 'star', emoji: '⭐', pts: 15 },
-          { type: 'fish', emoji: '🐟', pts: 20 },
-          { type: 'bomb', emoji: '💣', pts: -25 }
-        ]
-        const pick = types[Math.floor(Math.random() * types.length)]
-        updatedItems.push({
-          id: Math.random(),
-          x: Math.random() * 80 + 10,
-          y: 0,
-          speed: Math.random() * 2 + 3,
-          emoji: pick.emoji,
-          type: pick.type,
-          pts: pick.pts
+  _startGameLoop() {
+    this._stopGameLoop()
+    if (!this._gameState || this._gameState.over) return
+    this._lastTick = Date.now()
+    this._gameInterval = setInterval(() => this._tickGame(), 33)
+  },
+
+  _tickGame() {
+    const state = this._gameState
+    if (!state || state.over) return
+
+    const now = Date.now()
+    const dt = Math.min(120, now - this._lastTick)
+    this._lastTick = now
+
+    PetGame.update(state, dt)
+    this._renderGame(now, PetGame.drainEvents(state))
+
+    if (state.over) {
+      this._stopGameLoop()
+      this.finishMiniGame()
+    }
+  },
+
+  _renderGame(now, events) {
+    const state = this._gameState
+    if (!state) return
+
+    ;(events || []).forEach(evt => {
+      if (evt.type === 'catch') {
+        this._happyUntil = now + 260
+        this._floats.push({
+          id: `${now}-${this._floatSeq = (this._floatSeq || 0) + 1}`,
+          x: evt.x,
+          y: evt.y - 4,
+          text: evt.multiplier > 1 ? `+${evt.points} ×${evt.multiplier}` : `+${evt.points}`,
+          kind: evt.itemType === 'star' ? 'star' : 'gain',
+          bornAt: now
+        })
+        if (evt.itemType === 'star') {
+          try { wx.vibrateShort({ type: 'light' }) } catch (_) {}
+        }
+      } else if (evt.type === 'bomb') {
+        this._happyUntil = 0
+        this._floats.push({
+          id: `${now}-${this._floatSeq = (this._floatSeq || 0) + 1}`,
+          x: evt.x,
+          y: evt.y - 4,
+          text: '💥 -1❤️',
+          kind: 'hit',
+          bornAt: now
+        })
+        try { wx.vibrateShort({ type: 'medium' }) } catch (_) {}
+        this.setData({ gameShake: true })
+        if (this._shakeTimer) clearTimeout(this._shakeTimer)
+        this._shakeTimer = setTimeout(() => {
+          this._shakeTimer = null
+          this.setData({ gameShake: false })
+        }, 320)
+      } else if (evt.type === 'miss' && evt.brokenCombo >= 3) {
+        this._floats.push({
+          id: `${now}-${this._floatSeq = (this._floatSeq || 0) + 1}`,
+          x: evt.x,
+          y: evt.y - 6,
+          text: '连击中断',
+          kind: 'miss',
+          bornAt: now
         })
       }
+    })
 
-      // 物理下落与碰撞检测
-      for (const item of gameItems) {
-        item.y += item.speed
-        // 判断是否落在宠物接取高度 (y 在 78% ~ 88% 之间)
-        if (item.y >= 78 && item.y <= 88) {
-          if (Math.abs(item.x - catcherX) < 14) {
-            // 接中碰撞
-            gameScore = Math.max(0, gameScore + item.pts)
-            try { wx.vibrateShort({ type: 'light' }) } catch (_) {}
-            continue
-          }
-        }
-        if (item.y < 95) {
-          updatedItems.push(item)
-        }
-      }
+    this._floats = this._floats.filter(item => now - item.bornAt < 900)
 
-      this.setData({ gameItems: updatedItems, gameScore })
+    const invincible = PetGame.isInvincible(state)
+    let petClass = Math.abs(state.petVX) > 8 ? 'is-running' : 'is-idle'
+    if (state.petVX > 8) petClass += ' lean-right'
+    else if (state.petVX < -8) petClass += ' lean-left'
+    if (now < this._happyUntil) petClass += ' is-happy'
+    if (invincible) petClass += ' is-invincible'
 
-      // 达到特定时长或分数完成结算
-      if (this._gameTick >= 120) {
-        this.finishMiniGame()
-      }
-    }, 100)
+    this.setData({
+      gameItems: state.items.map(item => ({
+        id: item.id,
+        type: item.type,
+        emoji: item.emoji,
+        x: Math.round(item.x * 10) / 10,
+        y: Math.round(item.y * 10) / 10,
+        rotation: Math.round(item.rotation)
+      })),
+      gameFloats: this._floats.map(item => ({
+        id: item.id,
+        x: Math.round(item.x * 10) / 10,
+        y: Math.round(item.y * 10) / 10,
+        text: item.text,
+        kind: item.kind
+      })),
+      gameScore: state.score,
+      gameHearts: state.hearts,
+      gameCombo: state.combo,
+      gameMultiplier: state.multiplier,
+      gameTimeLeft: Math.ceil(state.timeLeftMs / 1000),
+      gameTimePct: Math.max(0, Math.round((state.timeLeftMs / state.config.durationMs) * 1000) / 10),
+      gamePetX: Math.round(state.petX * 10) / 10,
+      gamePetClass: petClass
+    })
+  },
+
+  // 触控：按住/拖动跟手，按游戏区实际边界换算坐标
+  onGameTouchStart(e) {
+    if (!this.data.gameRunning || this.data.gameGameOver) return
+    this._measureGameRect()
+    this._applyGameTouch(e)
+  },
+
+  onGameTouchMove(e) {
+    if (!this.data.gameRunning || this.data.gameGameOver) return
+    this._applyGameTouch(e)
+  },
+
+  onGameTouchEnd() {
+    if (this._gameState) PetGame.releaseTarget(this._gameState)
+  },
+
+  _measureGameRect() {
+    if (this._gameRect) return
+    wx.createSelectorQuery()
+      .select('.game-view-area')
+      .boundingClientRect(rect => {
+        if (rect && rect.width) this._gameRect = rect
+      })
+      .exec()
+  },
+
+  _applyGameTouch(e) {
+    const touch = e.touches && e.touches[0]
+    if (!touch || !this._gameState) return
+    const clientX = touch.clientX != null ? touch.clientX : touch.pageX
+    let percent
+    if (this._gameRect && this._gameRect.width) {
+      percent = ((clientX - this._gameRect.left) / this._gameRect.width) * 100
+    } else {
+      const sys = wx.getSystemInfoSync()
+      percent = (clientX / (sys.windowWidth || 375)) * 100
+    }
+    PetGame.setTarget(this._gameState, percent)
   },
 
   _stopGameLoop() {
@@ -721,114 +795,59 @@ Page({
       clearInterval(this._gameInterval)
       this._gameInterval = null
     }
+    if (this._shakeTimer) {
+      clearTimeout(this._shakeTimer)
+      this._shakeTimer = null
+    }
   },
 
-  // 小游戏局末结算
+  // 局末结算：沿用云端 petGameFinish 的得分公式与每日上限
   finishMiniGame() {
+    const state = this._gameState
+    if (!state || this._gameFinished) return
+    this._gameFinished = true
     this._stopGameLoop()
-    this.setData({ gameGameOver: true, gameRunning: false })
+
+    const summary = PetGame.getSummary(state)
+    this.setData({
+      gameRunning: false,
+      gamePaused: false,
+      gameGameOver: true,
+      gameSettling: true,
+      gameSettleFailed: false,
+      gameResult: summary,
+      gameOverReason: summary.overReason,
+      gamePetClass: 'is-idle',
+      gameShake: false,
+      gameItems: [],
+      gameFloats: []
+    })
 
     wx.showLoading({ title: '金币结算中...' })
-    api.call('petGameFinish', { score: this.data.gameScore, gameType: 'catcher' })
+    api.call('petGameFinish', { score: summary.score, gameType: 'catcher' })
       .then(res => {
         wx.hideLoading()
-        this.setData({ earnedCoinsResult: res })
+        this.setData({ earnedCoinsResult: res, gameSettling: false })
         this.fetchPetData(true)
       })
       .catch(err => {
         wx.hideLoading()
+        this._gameFinished = false
+        this.setData({ gameSettling: false, gameSettleFailed: true })
         wx.showToast({ title: err.message || '结算失败', icon: 'none' })
       })
   },
 
-  // 8. 进化申请与见证确认
-  requestEvolve() {
-    wx.showModal({
-      title: '发起进化仪式',
-      content: '确认发起蜕变升级？将邀请 TA 一同共同见证破茧蜕变瞬间！',
-      confirmText: '发起见证',
-      confirmColor: '#FF4081',
-      success: res => {
-        if (res.confirm) {
-          wx.showLoading({ title: '发起中...' })
-          api.call('petRequestEvolve')
-            .then(r => {
-              wx.hideLoading()
-              wx.showToast({ title: r.msg || '已发起！', icon: 'none' })
-              this.fetchPetData(true)
-            })
-            .catch(err => {
-              wx.hideLoading()
-              wx.showToast({ title: err.message || '发起失败', icon: 'none' })
-            })
-        }
-      }
-    })
+  retrySettle() {
+    if (!this._gameState || this.data.gameSettling) return
+    this._gameFinished = false
+    this.finishMiniGame()
   },
 
-  confirmEvolve() {
-    wx.showModal({
-      title: '见证蜕变时刻！',
-      content: 'TA 已发起进化申请，确认一同见证小萌宠的进阶蜕变吗？',
-      confirmText: '立即见证',
-      confirmColor: '#E91E63',
-      success: res => {
-        if (res.confirm) {
-          wx.showLoading({ title: '蜕变中...' })
-          api.call('petConfirmEvolve')
-            .then(r => {
-              wx.hideLoading()
-              wx.showModal({
-                title: '进阶成功！🎉',
-                content: r.msg || '恭喜萌宠破茧蜕变！全属性已恢复满格！',
-                showCancel: false
-              })
-              this.fetchPetData(true)
-            })
-            .catch(err => {
-              wx.hideLoading()
-              wx.showToast({ title: err.message || '确认失败', icon: 'none' })
-            })
-        }
-      }
-    })
-  },
-
-  // 9. 宠物改名
-  promptRename() {
-    wx.showModal({
-      title: '给萌宠起个名字',
-      editable: true,
-      placeholderText: this.data.pet.name || '小糯米',
-      success: res => {
-        if (res.confirm && res.content) {
-          const name = res.content.trim()
-          if (!name) return
-          wx.showLoading({ title: '修改中...' })
-          api.call('petRename', { name })
-            .then(() => {
-              wx.hideLoading()
-              this.fetchPetData(true)
-              wx.showToast({ title: `名字已改为【${name}】`, icon: 'success' })
-            })
-            .catch(err => {
-              wx.hideLoading()
-              wx.showToast({ title: err.message || '修改失败', icon: 'none' })
-            })
-        }
-      }
-    })
-  },
-
-  // 10. 开发者调试测试面板
+  // 8. 开发者调试测试面板
   toggleDevModal() {
     try { wx.vibrateShort({ type: 'medium' }) } catch (e) {}
     this.setData({ showDevModal: !this.data.showDevModal })
-  },
-
-  devSwitchStage(e) {
-    const stage = e.currentTarget.dataset.stage
-    this._callDevSet({ stage, exp: 0 })
   },
 
   devAddCoins() {
@@ -843,11 +862,6 @@ Page({
     this._callDevSet({ hunger: 20, actionState: 'sad' })
   },
 
-  devMaxExp() {
-    const maxExp = (this.data.stageConfig && this.data.stageConfig.maxExp) || 100
-    this._callDevSet({ exp: maxExp, health: 95, actionState: 'happy' })
-  },
-
   devFullRecovery() {
     this._callDevSet({ health: 100, hunger: 100, mood: 100, cleanliness: 100, energy: 100, actionState: 'happy' })
   },
@@ -855,7 +869,7 @@ Page({
   devResetPet() {
     wx.showModal({
       title: '确认清空数据',
-      content: '确定要清空宠物的所有数据（包含背包、金币、已解锁家具、足迹，并重新变回初始蛋）吗？',
+      content: '确定要清空宠物的所有数据（包含背包、金币、已解锁家具、足迹）吗？',
       confirmColor: '#D32F2F',
       confirmText: '确认清空',
       success: (res) => {

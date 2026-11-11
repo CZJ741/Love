@@ -1,14 +1,36 @@
 // 生理期 / 健康关怀前端逻辑
 const api = require('../../lib/api')
 
+// 痛感等级唯一文案源，弹窗选项与历史标签共用
+const PAIN_OPTIONS = [
+  { value: 0, label: '没感觉', cls: '' },
+  { value: 1, label: '轻微隐痛', cls: '' },
+  { value: 2, label: '小腹坠痛', cls: 'warning' },
+  { value: 3, label: '难受躺平', cls: 'danger' }
+]
+
+function todayStr() {
+  const now = new Date()
+  const yyyy = now.getFullYear()
+  const mm = String(now.getMonth() + 1).padStart(2, '0')
+  const dd = String(now.getDate()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}`
+}
+
+function decorateRecord(record) {
+  const option = PAIN_OPTIONS.find(item => item.value === Number(record.painLevel)) || PAIN_OPTIONS[0]
+  return { ...record, painLabel: option.label, painClass: option.cls }
+}
+
 Page({
   data: {
     loading: true,
     submitting: false,
     isFemale: true, // 视角：true 为女生记录视角，false 为男生暖心关怀视角
-    status: 'normal', // during | approaching | normal
+    status: 'normal', // during | approaching | delayed | normal
     dayInPeriod: 0,
     daysToNext: 0,
+    daysOverdue: 0,
     cycleDays: 28,
     periodDays: 5,
     latestStartDate: '',
@@ -18,7 +40,9 @@ Page({
     lastCareAt: '',
 
     // 打卡弹窗
+    painOptions: PAIN_OPTIONS,
     showRecordModal: false,
+    editingRecord: '',
     recordDate: '',
     painLevel: 1,
 
@@ -29,11 +53,7 @@ Page({
   },
 
   onLoad() {
-    const now = new Date()
-    const yyyy = now.getFullYear()
-    const mm = String(now.getMonth() + 1).padStart(2, '0')
-    const dd = String(now.getDate()).padStart(2, '0')
-    this.setData({ recordDate: `${yyyy}-${mm}-${dd}` })
+    this.setData({ recordDate: todayStr() })
     this.loadData()
   },
 
@@ -53,11 +73,12 @@ Page({
         status: res.status,
         dayInPeriod: res.dayInPeriod,
         daysToNext: res.daysToNext,
+        daysOverdue: res.status === 'delayed' ? Math.abs(res.daysToNext || 0) : 0,
         cycleDays: res.cycleDays,
         periodDays: res.periodDays,
         latestStartDate: res.latestStartDate,
         nextStartDate: res.nextStartDate,
-        records: res.records || [],
+        records: (res.records || []).map(decorateRecord),
         partnerName: res.partnerName || 'TA',
         editCycleDays: res.cycleDays,
         editPeriodDays: res.periodDays,
@@ -86,13 +107,62 @@ Page({
     wx.vibrateShort({ type: 'light' })
   },
 
-  // 打开记录弹窗
+  // 打开记录弹窗（新增）
   openRecordModal() {
-    this.setData({ showRecordModal: true })
+    this.setData({
+      showRecordModal: true,
+      editingRecord: '',
+      recordDate: todayStr(),
+      painLevel: 1
+    })
   },
 
   closeRecordModal() {
-    this.setData({ showRecordModal: false })
+    this.setData({ showRecordModal: false, editingRecord: '' })
+  },
+
+  // 历史行「⋯」：修改 / 删除
+  onRecordMore(e) {
+    const index = Number(e.currentTarget.dataset.index)
+    const record = this.data.records[index]
+    if (!record) return
+    wx.showActionSheet({
+      itemList: ['修改记录', '删除记录'],
+      success: res => {
+        if (res.tapIndex === 0) this.openEditRecord(index)
+        else if (res.tapIndex === 1) this.confirmDeleteRecord(record)
+      }
+    })
+  },
+
+  openEditRecord(index) {
+    const record = this.data.records[index]
+    if (!record) return
+    this.setData({
+      showRecordModal: true,
+      editingRecord: record.startDate,
+      recordDate: record.startDate,
+      painLevel: Number(record.painLevel) || 0
+    })
+  },
+
+  confirmDeleteRecord(record) {
+    wx.showModal({
+      title: '删除记录',
+      content: `确定删除 ${record.startDate} 的经期记录吗？`,
+      confirmText: '删除',
+      confirmColor: '#E57373',
+      success: async res => {
+        if (!res.confirm) return
+        try {
+          await api.call('period_delete_record', { startDate: record.startDate })
+          wx.showToast({ title: '已删除', icon: 'success' })
+          this.loadData(false)
+        } catch (err) {
+          wx.showToast({ title: err.message || '删除失败', icon: 'none' })
+        }
+      }
+    })
   },
 
   preventBubble() {},
@@ -105,18 +175,27 @@ Page({
     this.setData({ painLevel: Number(e.currentTarget.dataset.val) })
   },
 
-  // 提交经期打卡
+  // 提交经期打卡（新增 / 修改）
   async submitPeriodRecord() {
     this.setData({ submitting: true })
     try {
-      await api.call('period_record', {
-        startDate: this.data.recordDate,
-        painLevel: this.data.painLevel,
-        actionType: 'start'
-      })
+      const { editingRecord, recordDate, painLevel } = this.data
+      if (editingRecord) {
+        await api.call('period_update_record', {
+          originalDate: editingRecord,
+          startDate: recordDate,
+          painLevel
+        })
+      } else {
+        await api.call('period_record', {
+          startDate: recordDate,
+          painLevel,
+          actionType: 'start'
+        })
+      }
       wx.vibrateShort({ type: 'medium' })
-      wx.showToast({ title: '记录已保存 💕', icon: 'success' })
-      this.setData({ showRecordModal: false, submitting: false })
+      wx.showToast({ title: '已保存 💕', icon: 'success' })
+      this.setData({ showRecordModal: false, submitting: false, editingRecord: '' })
       this.loadData(false)
     } catch (err) {
       this.setData({ submitting: false })

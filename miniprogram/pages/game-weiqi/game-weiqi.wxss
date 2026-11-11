@@ -1,0 +1,101 @@
+@import "../game-gobang/game-gobang.wxss";
+
+.gb-size-btn {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #E91E63;
+  background: rgba(244, 143, 177, 0.16);
+  border-radius: 14rpx;
+  padding: 8rpx 16rpx;
+}
+.gb-captures {
+  font-size: 20rpx;
+  color: #B39B8A;
+  margin-left: 14rpx;
+}
+
+/* 内容区 678rpx，坐标用百分比，格距允许非整数；点击区边长取整数并覆盖整格，落子无死区：
+   9 路 678-70=608 → 格距 76；13 路 678-54=624 → 格距 52；19 路 678-36=642 → 格距 35.67 */
+.gb-board-9 .gb-grid {
+  left: 35rpx;
+  top: 35rpx;
+  right: 35rpx;
+  bottom: 35rpx;
+}
+.gb-board-9 .gb-point {
+  width: 76rpx;
+  height: 76rpx;
+  margin-left: -38rpx;
+  margin-top: -38rpx;
+}
+.gb-board-9 .gb-stone {
+  width: 66rpx;
+  height: 66rpx;
+}
+.gb-board-9 .gb-cursor {
+  width: 60rpx;
+  height: 60rpx;
+}
+
+.gb-board-13 .gb-grid {
+  left: 27rpx;
+  top: 27rpx;
+  right: 27rpx;
+  bottom: 27rpx;
+}
+.gb-board-13 .gb-point {
+  width: 52rpx;
+  height: 52rpx;
+  margin-left: -26rpx;
+  margin-top: -26rpx;
+}
+.gb-board-13 .gb-stone {
+  width: 45rpx;
+  height: 45rpx;
+}
+.gb-board-13 .gb-cursor {
+  width: 41rpx;
+  height: 41rpx;
+}
+
+.gb-board-19 .gb-grid {
+  left: 18rpx;
+  top: 18rpx;
+  right: 18rpx;
+  bottom: 18rpx;
+}
+.gb-board-19 .gb-point {
+  width: 36rpx;
+  height: 36rpx;
+  margin-left: -18rpx;
+  margin-top: -18rpx;
+}
+.gb-board-19 .gb-stone {
+  width: 30rpx;
+  height: 30rpx;
+}
+.gb-board-19 .gb-cursor {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.gb-size-panel {
+  display: flex;
+  justify-content: center;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+}
+.gb-size-option {
+  background: #FFFFFF;
+  border: 2rpx solid #F2DCE3;
+  border-radius: 16rpx;
+  padding: 12rpx 28rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #7A604D;
+}
+.gb-size-active {
+  background: #F48FB1;
+  color: #FFFFFF;
+  border-color: #F48FB1;
+}

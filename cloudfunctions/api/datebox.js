@@ -1,6 +1,6 @@
 // 约会盲盒：双方授权 → 标签选择 → 确认意愿 → 抽奖 → 双方接受
 // 状态保存在 dateboxs 集合（每房间一条）。授权保留 2 小时，超时未完成自动重置。
-const { db, _, getUserByOpenid, getRoomUsers } = require('./helpers')
+const { db, _, getUserByOpenid, getRoomUsers, withAvatarUrls } = require('./helpers')
 const { CATEGORIES, TAGS, PROJECTS } = require('./datebox-data')
 
 const AUTH_TTL = 2 * 3600 * 1000 // 授权保留 2 小时
@@ -112,8 +112,11 @@ function drawProject(myTags, partnerTags, shownNames) {
 }
 
 // ============ 组装前端视图 ============
-function buildView(doc, roomUsers, OPENID) {
-  const partner = roomUsers.find(u => u.openid !== OPENID) || null
+async function buildView(doc, roomUsers, OPENID) {
+  const rawPartner = roomUsers.find(u => u.openid !== OPENID) || null
+  const [partner] = rawPartner
+    ? await withAvatarUrls([{ nickname: rawPartner.nickname, avatar: rawPartner.avatar }])
+    : []
   const auth = doc.authorizedAt || {}
   const conf = doc.confirmedAt || {}
   const acc = doc.acceptedAt || {}
@@ -147,7 +150,7 @@ async function dateboxGet(event, ctx) {
   let doc = normalize(await getOrCreateDoc(me.roomId))
   doc = await resetIfExpired(doc)
   const roomUsers = await getRoomUsers(me.roomId)
-  return { code: 0, data: buildView(doc, roomUsers, OPENID) }
+  return { code: 0, data: await buildView(doc, roomUsers, OPENID) }
 }
 
 // ============ 授权（「我想抽奖」/「确认开启」）============
@@ -170,7 +173,7 @@ async function dateboxAuth(event, ctx) {
   await db.collection('dateboxs').doc(doc._id).update({
     data: { authorizedAt, sessionStartedAt, phase, updatedAt: db.serverDate() },
   })
-  return { code: 0, data: buildView({ ...doc, authorizedAt, sessionStartedAt, phase }, roomUsers, OPENID) }
+  return { code: 0, data: await buildView({ ...doc, authorizedAt, sessionStartedAt, phase }, roomUsers, OPENID) }
 }
 
 // ============ 选择标签（1-2 个，可随时改）============
@@ -195,7 +198,7 @@ async function dateboxSelect(event, ctx) {
   await db.collection('dateboxs').doc(doc._id).update({ data: { tags: allTags, confirmedAt, updatedAt: db.serverDate() } })
 
   const roomUsers = await getRoomUsers(me.roomId)
-  return { code: 0, data: buildView({ ...doc, tags: allTags, confirmedAt }, roomUsers, OPENID) }
+  return { code: 0, data: await buildView({ ...doc, tags: allTags, confirmedAt }, roomUsers, OPENID) }
 }
 
 // ============ 确认意愿 ============
@@ -231,11 +234,11 @@ async function dateboxConfirm(event, ctx) {
       updatedAt: db.serverDate(),
     }
     await db.collection('dateboxs').doc(doc._id).update({ data })
-    return { code: 0, data: buildView({ ...doc, confirmedAt, phase: 'draw', result: drawn.project, mode: drawn.mode, shown: [drawn.project.name], redrawCount: 0, acceptedAt: {}, winner: null }, roomUsers, OPENID) }
+    return { code: 0, data: await buildView({ ...doc, confirmedAt, phase: 'draw', result: drawn.project, mode: drawn.mode, shown: [drawn.project.name], redrawCount: 0, acceptedAt: {}, winner: null }, roomUsers, OPENID) }
   }
 
   await db.collection('dateboxs').doc(doc._id).update({ data: { confirmedAt, updatedAt: db.serverDate() } })
-  return { code: 0, data: buildView({ ...doc, confirmedAt }, roomUsers, OPENID) }
+  return { code: 0, data: await buildView({ ...doc, confirmedAt }, roomUsers, OPENID) }
 }
 
 // ============ 换一个 / 拒绝（重新抽取）============
@@ -264,7 +267,7 @@ async function dateboxDraw(event, ctx) {
     updatedAt: db.serverDate(),
   }
   await db.collection('dateboxs').doc(doc._id).update({ data })
-  return { code: 0, data: buildView({ ...doc, result: drawn.project, mode: drawn.mode, shown: [...doc.shown, drawn.project.name], redrawCount: doc.redrawCount + 1, acceptedAt: {} }, roomUsers, OPENID) }
+  return { code: 0, data: await buildView({ ...doc, result: drawn.project, mode: drawn.mode, shown: [...doc.shown, drawn.project.name], redrawCount: doc.redrawCount + 1, acceptedAt: {} }, roomUsers, OPENID) }
 }
 
 // ============ 就这个了 / 我接受 ============
@@ -283,7 +286,7 @@ async function dateboxAccept(event, ctx) {
   const both = roomUsers.length === 2 && roomUsers.every(u => acceptedAt[u.openid])
   const data = { acceptedAt, phase: both ? 'done' : 'draw', winner: both ? _.set(doc.result) : _.set(null), updatedAt: db.serverDate() }
   await db.collection('dateboxs').doc(doc._id).update({ data })
-  return { code: 0, data: buildView({ ...doc, acceptedAt, phase: both ? 'done' : 'draw', winner: both ? doc.result : null }, roomUsers, OPENID) }
+  return { code: 0, data: await buildView({ ...doc, acceptedAt, phase: both ? 'done' : 'draw', winner: both ? doc.result : null }, roomUsers, OPENID) }
 }
 
 // ============ 再来一局（重置）============
@@ -310,7 +313,7 @@ async function dateboxReset(event, ctx) {
     },
   })
   const roomUsers = await getRoomUsers(me.roomId)
-  return { code: 0, data: buildView({ ...doc, ...fresh }, roomUsers, OPENID) }
+  return { code: 0, data: await buildView({ ...doc, ...fresh }, roomUsers, OPENID) }
 }
 
 module.exports = { dateboxGet, dateboxAuth, dateboxSelect, dateboxConfirm, dateboxDraw, dateboxAccept, dateboxReset }

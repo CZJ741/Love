@@ -1,25 +1,10 @@
 // 时间轴：两人专属日记。发帖子支持文本+图片，自动时间也可手动填写。
 const api = require('../../lib/api')
 const realtime = require('../../lib/realtime')
-const { isCloudFile } = require('../../utils/format')
+const { isCloudFile, parseTs, parseDate } = require('../../utils/format')
 const { uploadImageWithCompress } = require('../../lib/image')
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-
-// 统一将 createdAt 转为毫秒时间戳，兼容 Date / 毫秒 / 秒级 / ISO 字符串 / 云数据库特殊格式
-function parseTs(v) {
-  if (!v) return 0
-  if (v instanceof Date) return v.getTime()
-  if (typeof v === 'number') return v < 1e12 ? v * 1000 : v
-  if (typeof v === 'string') { const d = new Date(v); if (!isNaN(d.getTime())) return d.getTime() }
-  // 云数据库可能返回 {$date: ...} 对象
-  if (v.$date) return parseTs(v.$date)
-  return 0
-}
-function parseDate(v) {
-  const ts = parseTs(v)
-  return ts ? new Date(ts) : new Date()
-}
 
 // 格式化评论友好时间
 function formatCommentTime(ts) {
@@ -73,6 +58,9 @@ Page({
     totalCount: 0,
     memoryCard: null, // 往年今日随机卡片
     loading: true,
+    // 侧边栏
+    showDrawer: false,
+    stats: { posts: 0, chars: 0, images: 0 },
     // 日历
     showCalendar: false,
     calYear: 0,
@@ -112,6 +100,9 @@ Page({
       this._loadData()
     }
   },
+  onHide() {
+    if (this.data.showDrawer) this.setData({ showDrawer: false })
+  },
   onUnload() {
     realtime.off('moments', this._mcb)
   },
@@ -150,6 +141,12 @@ Page({
     const todayDate = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日 ${WEEKDAYS[today.getDay()]}`
     const memoryCard = this._pickMemory(list)
     const markedDates = this._buildMarkedDates(list)
+    const stats = list.reduce((acc, m) => {
+      acc.posts += 1
+      acc.chars += (m.text || '').length
+      acc.images += (m.imageUrls || []).length
+      return acc
+    }, { posts: 0, chars: 0, images: 0 })
 
     console.log('[moments] refresh:', list.length, 'posts')
 
@@ -162,6 +159,7 @@ Page({
       memoryCard,
       loading: false,
       markedDates,
+      stats,
     })
   },
 
@@ -253,6 +251,21 @@ Page({
       map[key] = true
     })
     return map
+  },
+
+  // ======== 侧边栏 ========
+  openDrawer() {
+    this.setData({ showDrawer: true, showCalendar: false })
+  },
+  closeDrawer() {
+    this.setData({ showDrawer: false })
+  },
+  goGallery() {
+    this.setData({ showDrawer: false })
+    wx.navigateTo({
+      url: '/pages/gallery/gallery',
+      fail: e => console.error('[moments] goGallery error:', e),
+    })
   },
 
   // 点击导航日期 → 打开/关闭日历，默认显示当月

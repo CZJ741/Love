@@ -1,6 +1,6 @@
 // 房间与档案：登录自动建档/自动入住 + 邀请加入 + 改资料
 // 一个账号（openid）永久绑定一个房间，无创建/加入/切换/退出入口。
-const { db, _, getUserByOpenid, getRoomUsers, getRoomById } = require('./helpers')
+const { db, _, getUserByOpenid, getRoomUsers, getRoomById, withAvatarUrls } = require('./helpers')
 const { record } = require('./transactions')
 const { checkText, checkImages } = require('./secCheck')
 
@@ -19,6 +19,18 @@ function publicRoom(r) {
   if (!r) return null
   const { password, ...rest } = r
   return rest
+}
+
+// 房间成员列表：去掉密码字段，并把 cloud:// 头像换成可直接访问的临时链接。
+// 返回的成员同时带有 avatarFileId（原始 fileID），供前端比较/再解析。
+async function publicRoomUsers(roomId) {
+  const users = await getRoomUsers(roomId)
+  return withAvatarUrls(users.map(publicUser))
+}
+
+// 从已解析的成员列表里取出自己的档案，避免重复换一次链接
+function pickMe(resolvedUsers, me, openid) {
+  return (resolvedUsers || []).find(u => u.openid === openid) || publicUser(me)
 }
 
 // 创建房间，返回 roomId
@@ -95,8 +107,8 @@ async function login(event, ctx) {
     roomDoc = await getRoomById(addRes._id)
   }
 
-  const room = (await getRoomUsers(me.roomId)).map(publicUser)
-  return { code: 0, msg: '欢迎回来', data: { me: publicUser(me), room, roomDoc: publicRoom(roomDoc) } }
+  const room = await publicRoomUsers(me.roomId)
+  return { code: 0, msg: '欢迎回来', data: { me: pickMe(room, me, OPENID), room, roomDoc: publicRoom(roomDoc) } }
 }
 
 // ============ 通过邀请链接加入房间 ============
@@ -112,8 +124,8 @@ async function joinViaInvite(event, ctx) {
   if (me && me.roomId) {
     // 已绑定自己的房间：直接返回，不再搬入其他房间
     const myRoomDoc = await getRoomById(me.roomId).catch(() => null)
-    const room = (await getRoomUsers(me.roomId)).map(publicUser)
-    return { code: 0, msg: '你已在小窝中，直接进入', data: { me: publicUser(me), room, roomDoc: publicRoom(myRoomDoc) } }
+    const room = await publicRoomUsers(me.roomId)
+    return { code: 0, msg: '你已在小窝中，直接进入', data: { me: pickMe(room, me, OPENID), room, roomDoc: publicRoom(myRoomDoc) } }
   }
 
   // 检查房间人数（小窝限定两人）
@@ -136,8 +148,8 @@ async function joinViaInvite(event, ctx) {
     me = await createUserDoc(OPENID, nickname, event.avatar, roomId, false)
   }
 
-  const room = (await getRoomUsers(roomId)).map(publicUser)
-  return { code: 0, msg: `已入住「${roomDoc.name}」🎉`, data: { me: publicUser(me), room, roomDoc: publicRoom(roomDoc) } }
+  const room = await publicRoomUsers(roomId)
+  return { code: 0, msg: `已入住「${roomDoc.name}」🎉`, data: { me: pickMe(room, me, OPENID), room, roomDoc: publicRoom(roomDoc) } }
 }
 
 // ============ 修改资料 ============
@@ -164,7 +176,8 @@ async function updateProfile(event, ctx) {
 
   await db.collection('users').doc(me._id).update({ data })
   const updated = await getUserByOpenid(OPENID)
-  return { code: 0, msg: '已更新', data: { me: publicUser(updated) } }
+  const [resolved] = await withAvatarUrls([publicUser(updated)])
+  return { code: 0, msg: '已更新', data: { me: resolved } }
 }
 
 // ============ 获取关系信息（起始日、卡片背景） ============

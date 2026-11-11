@@ -1,5 +1,5 @@
 // 生理期 / 健康关怀业务模块
-const { db, _, getUserByOpenid, getRoomUsers } = require('./helpers')
+const { db, getUserByOpenid, getRoomUsers } = require('./helpers')
 
 // 计算两个日期相差的天数 (YYYY-MM-DD)
 function diffDays(d1, d2) {
@@ -13,6 +13,50 @@ function addDays(d, days) {
   const t = new Date(d + 'T00:00:00+08:00').getTime() + days * 24 * 3600 * 1000
   const date = new Date(t + 8 * 3600 * 1000)
   return date.toISOString().slice(0, 10)
+}
+
+// 校验 YYYY-MM-DD
+function isValidDate(d) {
+  return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+}
+
+// 痛感等级限定在 0~3
+function clampPain(level) {
+  const n = parseInt(level)
+  if (isNaN(n)) return 0
+  return Math.min(3, Math.max(0, n))
+}
+
+// 将最新记录所在的一串连续日期视为同一次经期，返回其起始日与连续天数
+function resolvePeriodRun(recordsDesc) {
+  if (!recordsDesc || !recordsDesc.length) return { start: '', length: 0 }
+  const latest = recordsDesc[0].startDate
+  let start = latest
+  for (let i = 1; i < recordsDesc.length; i++) {
+    if (diffDays(start, recordsDesc[i].startDate) === 1) {
+      start = recordsDesc[i].startDate
+    } else {
+      break
+    }
+  }
+  return { start, length: diffDays(latest, start) + 1 }
+}
+
+// 记录按日期去重并降序排列，统一以 startDate 作为唯一键
+function normalizeRecords(records) {
+  const map = {}
+  ;(records || []).forEach(r => {
+    if (!r || !isValidDate(r.startDate)) return
+    map[r.startDate] = {
+      startDate: r.startDate,
+      painLevel: clampPain(r.painLevel),
+      mood: r.mood || 'normal',
+      recordedAt: r.recordedAt || r.startDate
+    }
+  })
+  return Object.keys(map)
+    .sort((a, b) => (a < b ? 1 : -1))
+    .map(key => map[key])
 }
 
 // 1. 获取生理期概览与智能预测
@@ -63,20 +107,25 @@ async function period_get(event, { OPENID }) {
   let daysToNext = 0 // 离下次经期还有几天
   let nextStartDate = ''
 
-  const latestStart = periodData.latestStartDate
+  // 最新记录所在的连续日期段视为同一次经期，起始日与连续天数由记录推导
+  const records = normalizeRecords(periodData.records)
+  const run = records.length ? resolvePeriodRun(records) : { start: periodData.latestStartDate, length: 0 }
+  const latestStart = run.start
   const cycleDays = periodData.cycleDays || 28
   const periodDays = periodData.periodDays || 5
+  // 连续打卡天数超过设定经期天数时，以实际连续记录为准
+  const effectivePeriodDays = Math.max(periodDays, run.length)
 
   if (latestStart) {
     const elapsed = diffDays(todayStr, latestStart)
 
-    if (elapsed >= 0 && elapsed < periodDays) {
+    if (elapsed >= 0 && elapsed < effectivePeriodDays) {
       // 正在经期中
       status = 'during'
       dayInPeriod = elapsed + 1
       nextStartDate = addDays(latestStart, cycleDays)
       daysToNext = diffDays(nextStartDate, todayStr)
-    } else if (elapsed >= periodDays) {
+    } else if (elapsed >= effectivePeriodDays) {
       // 已过上次经期，推算下一次
       nextStartDate = addDays(latestStart, cycleDays)
       daysToNext = diffDays(nextStartDate, todayStr)
@@ -108,7 +157,7 @@ async function period_get(event, { OPENID }) {
       status,
       dayInPeriod,
       daysToNext,
-      records: (periodData.records || []).slice(0, 12),
+      records: records.slice(0, 12),
       partnerName: partner ? (partner.name || partner.nickname || 'TA') : 'TA',
       myName: me.name || me.nickname || '我',
       lastCareAt: periodData.lastCareAt
@@ -116,7 +165,7 @@ async function period_get(event, { OPENID }) {
   }
 }
 
-// 2. 记录/更新经期打卡 (女生操作)
+// 2. 记录经期打卡 (女生操作)：同日按日期 upsert，latestStartDate 始终取记录中的最大日期
 async function period_record(event, { OPENID }) {
   const me = await getUserByOpenid(OPENID)
   if (!me) throw new Error('请先创建档案')
@@ -130,7 +179,7 @@ async function period_record(event, { OPENID }) {
 
   const nowCn = new Date(Date.now() + 8 * 3600 * 1000)
   const todayStr = nowCn.toISOString().slice(0, 10)
-  const targetDate = startDate || todayStr
+  const targetDate = isValidDate(startDate) ? startDate : todayStr
 
   const updateFields = {
     updatedAt: db.serverDate()
@@ -145,15 +194,18 @@ async function period_record(event, { OPENID }) {
   if (periodDays) updateFields.periodDays = parseInt(periodDays) || 5
 
   if (actionType === 'start') {
-    updateFields.latestStartDate = targetDate
-    // 记入历史流水
-    const newRecord = {
+    const records = normalizeRecords(periodData ? periodData.records : [])
+    const existing = records.find(r => r.startDate === targetDate)
+    const nextRecords = records.filter(r => r.startDate !== targetDate)
+    nextRecords.push({
       startDate: targetDate,
-      painLevel,
-      mood,
-      recordedAt: targetDate
-    }
-    updateFields.records = _.unshift([newRecord])
+      painLevel: clampPain(painLevel),
+      mood: mood || 'normal',
+      recordedAt: existing ? existing.recordedAt : targetDate
+    })
+    nextRecords.sort((a, b) => (a.startDate < b.startDate ? 1 : -1))
+    updateFields.records = nextRecords
+    updateFields.latestStartDate = resolvePeriodRun(nextRecords).start
   }
 
   if (!periodData) {
@@ -163,8 +215,8 @@ async function period_record(event, { OPENID }) {
         femaleOpenid: OPENID,
         cycleDays: parseInt(cycleDays) || 28,
         periodDays: parseInt(periodDays) || 5,
-        latestStartDate: targetDate,
-        records: [{ startDate: targetDate, painLevel, mood, recordedAt: targetDate }],
+        latestStartDate: updateFields.latestStartDate || '',
+        records: updateFields.records || [],
         createdAt: db.serverDate()
       }
     })
@@ -177,7 +229,73 @@ async function period_record(event, { OPENID }) {
   return { code: 0, msg: '记录成功 💕' }
 }
 
-// 3. 男生一键送出暖心关怀 (如红糖水/揉肚子抱抱)
+// 3. 修改某条历史打卡（可同时改日期与痛感）
+async function period_update_record(event, { OPENID }) {
+  const me = await getUserByOpenid(OPENID)
+  if (!me) throw new Error('请先创建档案')
+  if (!me.roomId) throw new Error('未加入小窝')
+  const roomId = me.roomId
+
+  const { originalDate, startDate, painLevel = 1 } = event
+  if (!isValidDate(originalDate) || !isValidDate(startDate)) throw new Error('日期格式有误')
+
+  const docRes = await db.collection('periods').where({ roomId }).limit(1).get()
+  const periodData = docRes.data && docRes.data[0]
+  if (!periodData) throw new Error('暂无经期记录')
+
+  const records = normalizeRecords(periodData.records)
+  const original = records.find(r => r.startDate === originalDate)
+  if (!original) throw new Error('该记录不存在')
+
+  // 目标日期若已有记录，则合并保留原记录的备注信息
+  const existing = records.find(r => r.startDate === startDate)
+  const nextRecords = records.filter(r => r.startDate !== originalDate && r.startDate !== startDate)
+  nextRecords.push({
+    startDate,
+    painLevel: clampPain(painLevel),
+    mood: (existing || original).mood || 'normal',
+    recordedAt: (existing || original).recordedAt || startDate
+  })
+  nextRecords.sort((a, b) => (a.startDate < b.startDate ? 1 : -1))
+
+  await db.collection('periods').doc(periodData._id).update({
+    data: {
+      records: nextRecords,
+      latestStartDate: resolvePeriodRun(nextRecords).start,
+      updatedAt: db.serverDate()
+    }
+  })
+
+  return { code: 0, msg: '记录已更新' }
+}
+
+// 4. 删除某条历史打卡
+async function period_delete_record(event, { OPENID }) {
+  const me = await getUserByOpenid(OPENID)
+  if (!me) throw new Error('请先创建档案')
+  if (!me.roomId) throw new Error('未加入小窝')
+  const roomId = me.roomId
+
+  const { startDate } = event
+  if (!isValidDate(startDate)) throw new Error('日期格式有误')
+
+  const docRes = await db.collection('periods').where({ roomId }).limit(1).get()
+  const periodData = docRes.data && docRes.data[0]
+  if (!periodData) throw new Error('暂无经期记录')
+
+  const records = normalizeRecords(periodData.records).filter(r => r.startDate !== startDate)
+  await db.collection('periods').doc(periodData._id).update({
+    data: {
+      records,
+      latestStartDate: resolvePeriodRun(records).start,
+      updatedAt: db.serverDate()
+    }
+  })
+
+  return { code: 0, msg: '记录已删除' }
+}
+
+// 5. 男生一键送出暖心关怀 (如红糖水/揉肚子抱抱)
 async function period_remind(event, { OPENID }) {
   const me = await getUserByOpenid(OPENID)
   if (!me) throw new Error('请先创建档案')
@@ -200,7 +318,7 @@ async function period_remind(event, { OPENID }) {
   return { code: 0, msg: '暖心关怀已送达伴侣 💕' }
 }
 
-// 4. 设置绑定角色（指定谁是关怀的女生）
+// 6. 设置绑定角色（指定谁是关怀的女生）
 async function period_set_female(event, { OPENID }) {
   const me = await getUserByOpenid(OPENID)
   if (!me) throw new Error('请先创建档案')
@@ -234,6 +352,8 @@ async function period_set_female(event, { OPENID }) {
 module.exports = {
   period_get,
   period_record,
+  period_update_record,
+  period_delete_record,
   period_remind,
   period_set_female
 }

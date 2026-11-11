@@ -1,12 +1,50 @@
 <view class="page timeline">
 
-  <!-- 顶部导航：当日日期 + 总篇数 -->
-  <view class="tl-nav" bindtap="toggleCalendar">
-    <view class="tl-date-wrap">
-      <text class="tl-today">{{todayDate}}</text>
-      <text class="tl-arrow">{{showCalendar ? '▲' : '▼'}}</text>
+  <!-- 顶部导航：菜单 + 当日日期 + 总篇数 -->
+  <view class="tl-nav">
+    <view class="tl-nav-left">
+      <view class="tl-menu-btn" catchtap="openDrawer" hover-class="tl-menu-btn-hover">
+        <view class="tl-menu-line"></view>
+        <view class="tl-menu-line"></view>
+        <view class="tl-menu-line"></view>
+      </view>
+      <view class="tl-date-wrap" bindtap="toggleCalendar">
+        <text class="tl-today">{{todayDate}}</text>
+        <text class="tl-arrow">{{showCalendar ? '▲' : '▼'}}</text>
+      </view>
     </view>
     <text class="tl-count">共 {{totalCount}} 篇</text>
+  </view>
+
+  <!-- 侧边栏抽屉 -->
+  <view class="drawer-mask {{showDrawer ? 'show' : ''}}" bindtap="closeDrawer" catchtouchmove="noop"></view>
+  <view class="drawer {{showDrawer ? 'show' : ''}}" catchtap="noop">
+    <view class="drawer-head">
+      <text class="drawer-title">我们的点滴</text>
+      <text class="drawer-sub">子&然 小窝</text>
+    </view>
+
+    <text class="drawer-section-label">统计</text>
+    <view class="drawer-stats">
+      <view class="drawer-stat">
+        <text class="ds-num">{{stats.posts}}</text>
+        <text class="ds-label">篇数</text>
+      </view>
+      <view class="drawer-stat">
+        <text class="ds-num">{{stats.chars}}</text>
+        <text class="ds-label">文字</text>
+      </view>
+      <view class="drawer-stat">
+        <text class="ds-num">{{stats.images}}</text>
+        <text class="ds-label">图片</text>
+      </view>
+    </view>
+
+    <view class="drawer-item" bindtap="goGallery" hover-class="drawer-item-hover">
+      <text class="di-icon">🖼️</text>
+      <text class="di-text">图库</text>
+      <text class="di-badge">{{stats.images}}</text>
+    </view>
   </view>
 
   <!-- 日历选择器 -->

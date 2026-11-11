@@ -1,0 +1,46 @@
+<view class="gp-bar">
+  <!-- 请求横幅：对方发起的请求必须显式确认，避免一方单方面改动共同对局 -->
+  <view wx:if="{{request && !request.isMine}}" class="gp-request">
+    <text class="gp-request-text">{{request.type === 'undo' ? 'TA 想悔一步棋' : 'TA 想重开一局'}}</text>
+    <view class="gp-request-actions">
+      <view class="gp-req-btn gp-req-ghost" bindtap="onReject">拒绝</view>
+      <view class="gp-req-btn gp-req-primary" bindtap="onAccept">同意</view>
+    </view>
+  </view>
+  <view wx:elif="{{request && request.isMine}}" class="gp-request gp-request-mine">
+    <text class="gp-request-text">已发出{{request.type === 'undo' ? '悔棋' : '重开'}}请求，等 TA 回应</text>
+    <view class="gp-req-btn gp-req-ghost" bindtap="onCancel">撤回</view>
+  </view>
+
+  <view class="gp-players">
+    <view class="gp-side {{!isMyTurn && !isFinished ? 'gp-active' : ''}}">
+      <view class="gp-avatar-wrap">
+        <text wx:if="{{!partner.avatar || partner.avatar.length <= 2}}" class="gp-avatar-emoji">{{partner.avatar || '💗'}}</text>
+        <image wx:else class="gp-avatar-img" src="{{partner.avatar}}" mode="aspectFill" />
+        <view wx:if="{{myColor}}" class="gp-color-badge {{myColor === 'black' ? 'gp-white' : 'gp-black'}}">{{myColor === 'black' ? '执白' : '执黑'}}</view>
+      </view>
+      <view class="gp-info">
+        <text class="gp-name">{{partner.nickname || (isSolo ? '单人演练' : 'TA')}}</text>
+        <text class="gp-sub">{{partnerScore >= 0 ? '已配 ' + partnerScore + ' 对' : (isMyTurn ? '等待中' : '思考中…')}}</text>
+      </view>
+    </view>
+
+    <view class="gp-middle">
+      <text class="gp-vs">VS</text>
+      <text wx:if="{{extraLabel}}" class="gp-label">{{extraLabel}}</text>
+      <text wx:if="{{statusText}}" class="gp-status">{{statusText}}</text>
+    </view>
+
+    <view class="gp-side gp-side-right {{isMyTurn && !isFinished ? 'gp-active' : ''}}">
+      <view class="gp-info gp-info-right">
+        <text class="gp-name">{{me.nickname || '我'}}<text class="gp-me-tag" wx:if="{{!isSolo}}"> ·我</text></text>
+        <text class="gp-sub">{{myScore >= 0 ? '已配 ' + myScore + ' 对' : (isMyTurn ? '轮到你' : '等待中')}}</text>
+      </view>
+      <view class="gp-avatar-wrap">
+        <text wx:if="{{!me.avatar || me.avatar.length <= 2}}" class="gp-avatar-emoji">{{me.avatar || '💞'}}</text>
+        <image wx:else class="gp-avatar-img" src="{{me.avatar}}" mode="aspectFill" />
+        <view wx:if="{{myColor}}" class="gp-color-badge {{myColor === 'black' ? 'gp-black' : 'gp-white'}}">{{myColor === 'black' ? '执黑' : '执白'}}</view>
+      </view>
+    </view>
+  </view>
+</view>

@@ -1,29 +1,11 @@
-<!-- 支持四大形态：蛋(egg) → 幼崽(baby) → 成长期(youth) → 完全体(adult) -->
 <view class="pet-wrapper {{compactMode ? 'compact' : ''}}" catchtap="onPetTap">
   <!-- 顶部对话气泡（仅点击宠物时短暂出现） -->
-  <view wx:if="{{bubbleText}}" class="pet-bubble {{bubbleAnim ? 'bubble-pop' : ''}}">
+  <view wx:if="{{bubbleText}}" class="pet-bubble {{bubbleSmall ? 'bubble-sm' : ''}} {{bubbleAnim ? 'bubble-pop' : ''}}">
     <text class="bubble-content">{{bubbleText}}</text>
     <view class="bubble-arrow"></view>
   </view>
 
-  <!-- ================= 阶段一：萌宠蛋 (egg) ================= -->
-  <view wx:if="{{pet.stage === 'egg'}}" class="live2d-egg action-{{actionState}} idle-{{idleIndex}} {{isTapped ? 'egg-wobble' : ''}}">
-    <!-- 蛋壳微光光晕 -->
-    <view class="egg-halo"></view>
-    <view class="egg-shadow"></view>
-    <!-- 蛋本体 -->
-    <view class="egg-shell">
-      <view class="egg-spot spot-1"></view>
-      <view class="egg-spot spot-2"></view>
-      <view class="egg-heart-pattern">💖</view>
-      <!-- 裂纹暗示破壳成长 -->
-      <view wx:if="{{pet.exp >= pet.maxExp * 0.7}}" class="egg-crack crack-1"></view>
-      <view wx:if="{{pet.exp >= pet.maxExp * 0.9}}" class="egg-crack crack-2"></view>
-    </view>
-  </view>
-
-  <!-- ================= 阶段二至四：幼崽(baby)、成长期(youth)、完全体(adult) ================= -->
-  <view wx:else class="live2d-dog stage-{{pet.stage || 'baby'}} action-{{actionState}} {{(actionState === 'normal' || actionState === 'expectant') && pet.health >= 60 && !isTapped ? 'idle-' + idleIndex : ''}} {{pet.health < 60 ? 'is-sick' : ''}} {{isBlinking ? 'blinking' : ''}} {{isTapped ? 'petted' : ''}}">
+  <view class="live2d-dog action-{{actionState}} {{(actionState === 'normal' || actionState === 'expectant') && pet.health >= 60 && !isTapped ? 'idle-' + idleIndex : ''}} {{pet.health < 60 ? 'is-sick' : ''}} {{isBlinking ? 'blinking' : ''}} {{isTapped ? 'petted' : ''}}">
     <!-- 情绪与微动效粒子 -->
     <view wx:if="{{showHeartFx}}" class="fx-heart fx-1">💖</view>
     <view wx:if="{{showHeartFx}}" class="fx-heart fx-2">✨</view>
