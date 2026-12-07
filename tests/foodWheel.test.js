@@ -88,8 +88,6 @@ async function run() {
   // 1. 首次打开：自动播种默认 8 种
   let r = await wheel.foodWheelGet({}, ctxA)
   check('首次打开自动创建清单', r.data.items.length === 8, r.data.items.length)
-  check('首次打开没有结果', r.data.result === null)
-  check('能看到伴侣', !!r.data.partner && r.data.partner.nickname === '阿然')
 
   // 2. 同一房间只有一条文档
   await wheel.foodWheelGet({}, ctxB)
@@ -99,21 +97,12 @@ async function run() {
   r = await wheel.foodWheelGet({ localItems: ['火锅', '烤肉'] }, ctxB)
   check('已有清单不被本地旧数据覆盖', r.data.items.length === 8, r.data.items.length)
 
-  // 4. 转动：结果落库，双方拿到同一个
-  r = await wheel.foodWheelSpin({}, ctxA)
-  const resultA = r.data.result
-  check('转动产出结果', !!resultA && !!resultA.name, JSON.stringify(resultA))
-  check('结果记录是谁转的', resultA.byOpenid === 'oA' && resultA.byName === '阿子')
+  // 4. 清单不出现在无关字段，抽奖结果不由云端产生
+  check('出参只有清单', Object.keys(r.data).join(',') === 'items', Object.keys(r.data).join(','))
+  check('云端无转动接口', typeof wheel.foodWheelSpin === 'undefined')
+  check('文档不存抽奖结果', store.food_wheels[0].result === undefined)
 
-  r = await wheel.foodWheelGet({}, ctxB)
-  check('对方看到同一结果', r.data.result && r.data.result.name === resultA.name, r.data.result && r.data.result.name)
-  check('结果的时间戳一致', r.data.result.at === resultA.at)
-
-  // 5. 抽中的一定是清单里的项
-  const names = store.food_wheels[0].items.map(i => i.name)
-  check('结果来自共享清单', names.includes(resultA.name), resultA.name)
-
-  // 6. 增删改共享
+  // 5. 增删改共享
   r = await wheel.foodWheelAddItem({ name: '小龙虾' }, ctxA)
   check('A 添加后清单变长', r.data.items.length === 9, r.data.items.length)
   r = await wheel.foodWheelGet({}, ctxB)
@@ -131,19 +120,14 @@ async function run() {
   r = await wheel.foodWheelRemoveItem({ itemId: target.id }, ctxA)
   check('A 删除生效', !r.data.items.some(i => i.name === '蒜蓉小龙虾'), r.data.items.length)
 
-  // 7. 删到只剩 2 项后不能再删
+  // 6. 删到只剩 2 项后不能再删
   while (store.food_wheels[0].items.length > 2) {
     await wheel.foodWheelRemoveItem({ itemId: store.food_wheels[0].items[0].id }, ctxA)
   }
   err = await tries(() => wheel.foodWheelRemoveItem({ itemId: store.food_wheels[0].items[0].id }, ctxA))
   check('至少保留 2 项', /至少保留/.test(err), err)
 
-  // 8. 转动前会重新读取最新清单，不会用旧列表
-  r = await wheel.foodWheelSpin({}, ctxB)
-  check('转动使用最新清单', store.food_wheels[0].items.some(i => i.name === r.data.result.name), r.data.result.name)
-  check('结果记录新的转动者', r.data.result.byOpenid === 'oB')
-
-  // 9. 陌生人没有档案
+  // 7. 陌生人没有档案
   store.users = store.users.filter(u => u.openid !== 'oB')
   err = await tries(() => wheel.foodWheelGet({}, ctxB))
   check('无档案被拒', /请先创建档案/.test(err), err)

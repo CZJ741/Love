@@ -91,12 +91,10 @@ const HANDLERS = {
   petEquipSlot: pet.petEquipSlot,
   petGameFinish: pet.petGameFinish,
   petDevSet: pet.petDevSet,
-  // 情侣记账与AA对账
+  // 小金库（双人记账）
   billing_get: billing.billing_get,
   billing_add: billing.billing_add,
   billing_delete: billing.billing_delete,
-  billing_settle: billing.billing_settle,
-  billing_settle_undo: billing.billing_settle_undo,
   // 恋爱清单
   loveList_get: lovelist.loveList_get,
   loveList_check: lovelist.loveList_check,
@@ -110,9 +108,8 @@ const HANDLERS = {
   period_delete_record: period.period_delete_record,
   period_remind: period.period_remind,
   period_set_female: period.period_set_female,
-  // 今天吃什么（双人共享转盘）
+  // 今天吃什么（房间共享食物清单）
   foodWheelGet: foodWheel.foodWheelGet,
-  foodWheelSpin: foodWheel.foodWheelSpin,
   foodWheelAddItem: foodWheel.foodWheelAddItem,
   foodWheelRenameItem: foodWheel.foodWheelRenameItem,
   foodWheelRemoveItem: foodWheel.foodWheelRemoveItem,

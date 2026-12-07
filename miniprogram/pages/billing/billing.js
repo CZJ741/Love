@@ -1,10 +1,11 @@
-// 情侣记账 / AA神器 页面交互逻辑
+// 小金库（双人记账）页面交互：记录「谁付的」与「平摊 / 请客」，不做谁欠谁的对账
 const api = require('../../lib/api')
 
 // 记忆上次记账偏好，减少重复选择
 const LAST_FORM_KEY = 'billing_last_form'
 
-const CATEGORY_OPTIONS = ['dining', 'dating', 'movie', 'gift', 'daily', 'other']
+const CATEGORY_OPTIONS = ['dining', 'dating', 'transport', 'gift', 'daily', 'other']
+const SPLIT_OPTIONS = ['aa', 'payer_all']
 
 function todayStr() {
   const now = new Date()
@@ -23,12 +24,11 @@ function loadLastForm() {
     const saved = wx.getStorageSync(LAST_FORM_KEY) || {}
     return {
       category: CATEGORY_OPTIONS.indexOf(saved.category) >= 0 ? saved.category : 'dining',
-      payerType: saved.payerType === 'common' ? 'common' : 'user',
       whoPaid: saved.whoPaid === 'partner' ? 'partner' : 'me',
-      splitRule: ['aa', 'payer_all', 'other_all'].indexOf(saved.splitRule) >= 0 ? saved.splitRule : 'aa',
+      splitRule: SPLIT_OPTIONS.indexOf(saved.splitRule) >= 0 ? saved.splitRule : 'aa',
     }
   } catch (e) {
-    return { category: 'dining', payerType: 'user', whoPaid: 'me', splitRule: 'aa' }
+    return { category: 'dining', whoPaid: 'me', splitRule: 'aa' }
   }
 }
 
@@ -36,7 +36,6 @@ function saveLastForm(form) {
   try {
     wx.setStorageSync(LAST_FORM_KEY, {
       category: form.category,
-      payerType: form.payerType,
       whoPaid: form.whoPaid,
       splitRule: form.splitRule,
     })
@@ -51,27 +50,18 @@ Page({
     submitting: false,
     currentMonth: '',
     summary: {
-      debtStatus: 'even', // even | partner_owes_me | i_owe_partner
-      netDueToMeYuan: '0.00',
       monthTotalExpenseYuan: '0.00',
       myMonthPaidYuan: '0.00',
       partnerMonthPaidYuan: '0.00',
-      commonMonthExpenseYuan: '0.00',
       partnerName: 'TA',
       myName: '我'
     },
     bills: [],
-    pendingBills: [],
-    pendingCount: 0,
-    pendingExpanded: false,
     categoryStats: [],
-    settleRecords: [],
-    settleExpanded: false,
     showAddModal: false,
     form: {
       amount: '',
       category: 'dining',
-      payerType: 'user',
       whoPaid: 'me',
       splitRule: 'aa',
       remark: '',
@@ -98,7 +88,7 @@ Page({
     this.loadData(false).then(() => wx.stopPullDownRefresh())
   },
 
-  // 加载账单与对账汇总
+  // 加载当月账单与汇总
   async loadData(showLoadingIndicator = true) {
     if (showLoadingIndicator) {
       this.setData({ loading: true })
@@ -108,20 +98,14 @@ Page({
       this.setData({
         loading: false,
         summary: {
-          debtStatus: res.debtStatus,
-          netDueToMeYuan: res.netDueToMeYuan,
           monthTotalExpenseYuan: res.monthTotalExpenseYuan,
           myMonthPaidYuan: res.myMonthPaidYuan,
           partnerMonthPaidYuan: res.partnerMonthPaidYuan,
-          commonMonthExpenseYuan: res.commonMonthExpenseYuan,
           partnerName: res.partnerName || 'TA',
           myName: res.myName || '我'
         },
         bills: res.bills || [],
-        pendingBills: res.pendingBills || [],
-        pendingCount: res.pendingCount || 0,
-        categoryStats: res.categoryStats || [],
-        settleRecords: res.settleRecords || []
+        categoryStats: res.categoryStats || []
       })
     } catch (err) {
       this.setData({ loading: false })
@@ -131,23 +115,12 @@ Page({
 
   // 切换月份
   onMonthChange(e) {
-    const newMonth = e.detail.value
-    this.setData({ currentMonth: newMonth }, () => {
+    this.setData({ currentMonth: e.detail.value }, () => {
       this.loadData()
     })
   },
 
-  // 展开/收起待结清明细
-  togglePending() {
-    this.setData({ pendingExpanded: !this.data.pendingExpanded })
-  },
-
-  // 展开/收起结算记录
-  toggleSettleRecords() {
-    this.setData({ settleExpanded: !this.data.settleExpanded })
-  },
-
-  // 打开记账弹窗（沿用上次的分类与分摊偏好）
+  // 打开记账弹窗（沿用上次的分类与结算偏好）
   openAddModal() {
     const last = loadLastForm()
     this.setData({
@@ -155,7 +128,6 @@ Page({
       form: {
         amount: '',
         category: last.category,
-        payerType: last.payerType,
         whoPaid: last.whoPaid,
         splitRule: last.splitRule,
         remark: '',
@@ -176,23 +148,17 @@ Page({
   },
 
   selectCategory(e) {
-    const cat = e.currentTarget.dataset.cat
-    this.setData({ 'form.category': cat })
+    this.setData({ 'form.category': e.currentTarget.dataset.cat })
     wx.vibrateShort({ type: 'light' })
   },
 
   selectPayer(e) {
-    const { type, who } = e.currentTarget.dataset
-    this.setData({
-      'form.payerType': type,
-      'form.whoPaid': who
-    })
+    this.setData({ 'form.whoPaid': e.currentTarget.dataset.who })
     wx.vibrateShort({ type: 'light' })
   },
 
   selectSplit(e) {
-    const rule = e.currentTarget.dataset.rule
-    this.setData({ 'form.splitRule': rule })
+    this.setData({ 'form.splitRule': e.currentTarget.dataset.rule })
     wx.vibrateShort({ type: 'light' })
   },
 
@@ -206,7 +172,7 @@ Page({
 
   // 提交新账单
   async submitBill() {
-    const { amount, category, payerType, whoPaid, splitRule, remark, billDate } = this.data.form
+    const { amount, category, whoPaid, splitRule, remark, billDate } = this.data.form
     const num = parseFloat(amount)
     if (isNaN(num) || num <= 0) {
       wx.showToast({ title: '请输入正确金额', icon: 'none' })
@@ -218,7 +184,6 @@ Page({
       await api.call('billing_add', {
         amount: num,
         category,
-        payerType,
         whoPaid,
         splitRule,
         remark: (remark || '').trim(),
@@ -258,20 +223,16 @@ Page({
     })
   },
 
-  // 以某笔账单为模板快速再记一笔（金额与备注留空，日期回到今天）
+  // 以某笔账单为模板快速再记一笔（金额留空，日期回到今天）
   repeatBill(bill) {
-    const payerType = bill.payerType === 'common' ? 'common' : 'user'
-    const whoPaid = (payerType === 'user' && bill.payerOpenid && !bill.isPayerMe) ? 'partner' : 'me'
-    const splitRule = bill.splitRule === 'payer_all' && bill.payerType !== 'common' ? 'payer_all' : bill.splitRule
-
     this.setData({
       showAddModal: true,
       form: {
         amount: '',
         category: bill.category,
-        payerType,
-        whoPaid,
-        splitRule,
+        // 旧版「共同钱包」账单没有付款人，默认回到「我付的」
+        whoPaid: bill.payerLabel === 'partner' ? 'partner' : 'me',
+        splitRule: SPLIT_OPTIONS.indexOf(bill.splitRule) >= 0 ? bill.splitRule : 'aa',
         remark: bill.remark || '',
         billDate: todayStr()
       }
@@ -293,58 +254,6 @@ Page({
           this.loadData(false)
         } catch (err) {
           wx.showToast({ title: err.message || '删除失败', icon: 'none' })
-        }
-      }
-    })
-  },
-
-  // 一键对齐结清
-  onSettleTap() {
-    const { debtStatus, netDueToMeYuan, partnerName } = this.data.summary
-    if (debtStatus === 'even') {
-      wx.showToast({ title: '双方已两清', icon: 'none' })
-      return
-    }
-
-    const tip = debtStatus === 'partner_owes_me'
-      ? `确认收到 ${partnerName} 的补款 ¥${netDueToMeYuan} 并对齐结清吗？`
-      : `确认已给 ${partnerName} 补齐差额 ¥${netDueToMeYuan} 并对齐结清吗？`
-
-    wx.showModal({
-      title: '对齐结清',
-      content: tip,
-      confirmText: '确认结清',
-      confirmColor: '#F48FB1',
-      success: async (res) => {
-        if (!res.confirm) return
-        try {
-          await api.call('billing_settle', {})
-          wx.vibrateShort({ type: 'medium' })
-          wx.showToast({ title: '已对齐两清', icon: 'success' })
-          this.loadData(false)
-        } catch (err) {
-          wx.showToast({ title: err.message || '结清失败', icon: 'none' })
-        }
-      }
-    })
-  },
-
-  // 撤销 24 小时内的结清
-  onUndoSettle(e) {
-    const id = e.currentTarget.dataset.id
-    wx.showModal({
-      title: '撤销结清',
-      content: '撤销后这批账单会重新回到「待结清」，确定撤销吗？',
-      confirmText: '撤销',
-      confirmColor: '#F48FB1',
-      success: async (res) => {
-        if (!res.confirm) return
-        try {
-          await api.call('billing_settle_undo', { id })
-          wx.showToast({ title: '已撤销结清', icon: 'success' })
-          this.loadData(false)
-        } catch (err) {
-          wx.showToast({ title: err.message || '撤销失败', icon: 'none' })
         }
       }
     })

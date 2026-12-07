@@ -1,6 +1,6 @@
-// 今天吃什么：双人共享的食物清单与共用的转盘结果
-// 清单与抽奖结果都按房间存（每房间一条），一方转出结果，另一方页面同步看到同一个答案。
-const { db, _, getUserByOpenid, getRoomUsers } = require('./helpers')
+// 今天吃什么：房间内共享的食物清单。
+// 只同步清单本身，抽奖结果与动画都在各自手机上完成，不上云也不同步。
+const { db, getUserByOpenid } = require('./helpers')
 const { checkText } = require('./secCheck')
 
 const MAX_ITEMS = 16
@@ -56,7 +56,6 @@ async function getOrCreateDoc(roomId, localItems) {
   const doc = {
     roomId,
     items,
-    result: null,
     createdAt: db.serverDate(),
     updatedAt: db.serverDate(),
   }
@@ -67,19 +66,12 @@ async function getOrCreateDoc(roomId, localItems) {
 function normalize(doc) {
   return {
     items: Array.isArray(doc.items) ? doc.items : [],
-    result: doc.result || null,
   }
 }
 
-// 组装给前端的视图：清单 + 最近一次抽奖结果 + 双方昵称
-async function buildView(doc, roomId, OPENID) {
-  const users = await getRoomUsers(roomId)
-  const partner = users.find(u => u.openid !== OPENID) || null
-  return {
-    items: normalize(doc).items,
-    result: normalize(doc).result,
-    partner: partner ? { nickname: partner.nickname, avatar: partner.avatar } : null,
-  }
+// 组装给前端的视图：只有清单
+function buildView(doc) {
+  return { items: normalize(doc).items }
 }
 
 async function loadMe(ctx) {
@@ -88,32 +80,11 @@ async function loadMe(ctx) {
   return me
 }
 
-// 读取清单与结果。localItems 只在文档首次创建时用于迁移本地清单。
+// 读取清单。localItems 只在文档首次创建时用于迁移本地清单。
 async function foodWheelGet(event, ctx) {
   const me = await loadMe(ctx)
   const doc = await getOrCreateDoc(me.roomId, event.localItems)
-  return { code: 0, data: await buildView(doc, me.roomId, ctx.OPENID) }
-}
-
-// 转动：服务端随机定结果并落库，双方拿到同一个答案
-async function foodWheelSpin(event, ctx) {
-  const me = await loadMe(ctx)
-  const doc = await getOrCreateDoc(me.roomId)
-  const items = normalize(doc).items
-  if (items.length < MIN_ITEMS) throw new Error(`请至少保留 ${MIN_ITEMS} 种食物哦`)
-
-  const picked = items[Math.floor(Math.random() * items.length)]
-  const result = {
-    id: picked.id,
-    name: picked.name,
-    byOpenid: me.openid,
-    byName: me.nickname,
-    at: Date.now(),
-  }
-  await db.collection('food_wheels').doc(doc._id).update({
-    data: { result, updatedAt: db.serverDate() },
-  })
-  return { code: 0, data: await buildView({ ...doc, result }, me.roomId, ctx.OPENID) }
+  return { code: 0, data: buildView(doc) }
 }
 
 // 添加食物
@@ -132,7 +103,7 @@ async function foodWheelAddItem(event, ctx) {
   await db.collection('food_wheels').doc(doc._id).update({
     data: { items: next, updatedAt: db.serverDate() },
   })
-  return { code: 0, data: await buildView({ ...doc, items: next }, me.roomId, ctx.OPENID) }
+  return { code: 0, data: buildView({ ...doc, items: next }) }
 }
 
 // 改名
@@ -152,7 +123,7 @@ async function foodWheelRenameItem(event, ctx) {
   await db.collection('food_wheels').doc(doc._id).update({
     data: { items: next, updatedAt: db.serverDate() },
   })
-  return { code: 0, data: await buildView({ ...doc, items: next }, me.roomId, ctx.OPENID) }
+  return { code: 0, data: buildView({ ...doc, items: next }) }
 }
 
 // 删除
@@ -168,12 +139,11 @@ async function foodWheelRemoveItem(event, ctx) {
   await db.collection('food_wheels').doc(doc._id).update({
     data: { items: next, updatedAt: db.serverDate() },
   })
-  return { code: 0, data: await buildView({ ...doc, items: next }, me.roomId, ctx.OPENID) }
+  return { code: 0, data: buildView({ ...doc, items: next }) }
 }
 
 module.exports = {
   foodWheelGet,
-  foodWheelSpin,
   foodWheelAddItem,
   foodWheelRenameItem,
   foodWheelRemoveItem,

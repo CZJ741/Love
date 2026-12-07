@@ -137,6 +137,19 @@ test('翻牌：牌面数量为 16，成对出现', () => {
 })
 
 // ---------------- 默契问答 ----------------
+test('问答：题库 50 题、题目与选项不重复', () => {
+  assert.equal(quiz.QUIZ_BANK.length, 50)
+  const ids = new Set(quiz.QUIZ_BANK.map(q => q.id))
+  const texts = new Set(quiz.QUIZ_BANK.map(q => q.question))
+  assert.equal(ids.size, 50)
+  assert.equal(texts.size, 50)
+  quiz.QUIZ_BANK.forEach(q => {
+    assert.equal(q.options.length, 4)
+    assert.equal(new Set(q.options).size, 4)
+    assert.ok(q.answer >= 0 && q.answer < 4)
+  })
+})
+
 test('问答：抽题数量与结构', () => {
   const qs = quiz.pickQuestions(seeded(11), 5)
   assert.equal(qs.length, 5)
@@ -144,6 +157,14 @@ test('问答：抽题数量与结构', () => {
     assert.equal(typeof q.question, 'string')
     assert.equal(q.options.length, 4)
   })
+  assert.equal(new Set(qs.map(q => q.id)).size, 5)
+})
+
+test('问答：抽题避开上一轮的题目', () => {
+  const exclude = quiz.QUIZ_BANK.slice(0, 45).map(q => q.id)
+  const qs = quiz.pickQuestions(seeded(21), 5, exclude)
+  assert.equal(qs.length, 5)
+  qs.forEach(q => assert.equal(exclude.includes(q.id), false))
 })
 
 test('问答：提交校验（数量与选项范围）', () => {

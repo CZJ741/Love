@@ -1,4 +1,4 @@
-/* 情侣记账 / AA神器 样式 */
+/* 小金库（双人记账）样式 */
 page {
   background-color: #FFEBED;
   color: #5A4636;
@@ -8,187 +8,6 @@ page {
 
 .billing-page {
   padding: 24rpx 28rpx 60rpx;
-}
-
-/* 顶部「谁欠谁」对账差额卡片 */
-.debt-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-radius: 28rpx;
-  padding: 32rpx 28rpx;
-  margin-bottom: 24rpx;
-  box-shadow: 0 8rpx 24rpx rgba(244, 143, 177, 0.18);
-  transition: all 0.3s ease;
-}
-
-/* 状态配色 */
-.debt-card.even {
-  background: linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%);
-  border: 2rpx solid #A5D6A7;
-}
-
-.debt-card.partner_owes_me {
-  background: linear-gradient(135deg, #FFF9C4 0%, #FFE082 100%);
-  border: 2rpx solid #FFD54F;
-}
-
-.debt-card.i_owe_partner {
-  background: linear-gradient(135deg, #FFEBEE 0%, #FFCDD2 100%);
-  border: 2rpx solid #EF9A9A;
-}
-
-.debt-card-left {
-  display: flex;
-  flex-direction: column;
-}
-
-.debt-status-badge {
-  font-size: 22rpx;
-  font-weight: 600;
-  color: #795548;
-  margin-bottom: 8rpx;
-}
-
-.debt-main-text {
-  display: flex;
-  align-items: baseline;
-  gap: 12rpx;
-}
-
-.debt-highlight {
-  font-size: 38rpx;
-  font-weight: bold;
-  color: #2E7D32;
-}
-
-.debt-label {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #5D4037;
-}
-
-.debt-amount {
-  font-size: 44rpx;
-  font-weight: 800;
-  color: #D81B60;
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-.settle-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #FFFFFF;
-  color: #D81B60;
-  font-size: 24rpx;
-  font-weight: bold;
-  padding: 0 12rpx;
-  width: auto !important;
-  min-height: 0;
-  height: 58rpx;
-  line-height: 1;
-  border-radius: 29rpx;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.08);
-  border: none;
-  box-sizing: border-box;
-  white-space: nowrap;
-}
-
-.settle-btn::after {
-  border: none;
-}
-
-/* 待结清明细 */
-.pending-panel {
-  background: #FFFFFF;
-  border-radius: 24rpx;
-  padding: 4rpx 24rpx;
-  margin-bottom: 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(186, 104, 200, 0.08);
-}
-
-.pending-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 22rpx 0;
-}
-
-.pending-title {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #5A4636;
-}
-
-.pending-arrow {
-  font-size: 24rpx;
-  color: #B39B8A;
-  transition: transform 0.2s ease;
-}
-
-.pending-arrow.up {
-  transform: rotate(180deg);
-}
-
-.pending-list {
-  border-top: 1rpx solid #F8F2F4;
-  padding-bottom: 8rpx;
-}
-
-.pending-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16rpx 0;
-  border-bottom: 1rpx solid #FBF6F7;
-}
-
-.pending-item:last-child {
-  border-bottom: none;
-}
-
-.pending-item-left {
-  display: flex;
-  align-items: baseline;
-  gap: 12rpx;
-  flex: 1;
-  min-width: 0;
-}
-
-.pending-item-cat {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #5A4636;
-  flex-shrink: 0;
-}
-
-.pending-item-remark {
-  font-size: 22rpx;
-  color: #8D6E63;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pending-item-date {
-  font-size: 20rpx;
-  color: #B39B8A;
-  flex-shrink: 0;
-}
-
-.pending-item-share {
-  font-size: 26rpx;
-  font-weight: bold;
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-.pending-item-share.credit {
-  color: #2E7D32;
-}
-
-.pending-item-share.debit {
-  color: #E53935;
 }
 
 /* 分类占比横条 */
@@ -245,98 +64,19 @@ page {
 /* 分类色：色带与图例圆点共用 */
 .seg-dining { background: #FFB74D; }
 .seg-dating { background: #F48FB1; }
+.seg-transport { background: #4FC3F7; }
 .seg-movie  { background: #9575CD; }
 .seg-gift   { background: #EF5350; }
 .seg-daily  { background: #66BB6A; }
 .seg-other  { background: #4DD0E1; }
 
-/* 结算记录 */
-.settle-history {
-  background: #FFFFFF;
-  border-radius: 24rpx;
-  padding: 4rpx 24rpx;
-  margin-top: 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(186, 104, 200, 0.08);
-}
-
-.settle-history-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 22rpx 0;
-}
-
-.settle-history-title {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #5A4636;
-}
-
-.settle-history-list {
-  border-top: 1rpx solid #F8F2F4;
-  padding-bottom: 8rpx;
-}
-
-.settle-record {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16rpx 0;
-  border-bottom: 1rpx solid #FBF6F7;
-}
-
-.settle-record:last-child {
-  border-bottom: none;
-}
-
-.settle-record.is-revoked {
-  opacity: 0.55;
-}
-
-.settle-record-main {
-  display: flex;
-  flex-direction: column;
-  gap: 4rpx;
-  flex: 1;
-  min-width: 0;
-}
-
-.settle-record-desc {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: #5A4636;
-}
-
-.settle-record-meta {
-  font-size: 20rpx;
-  color: #B39B8A;
-}
-
-.settle-record-side {
-  flex-shrink: 0;
-  margin-left: 16rpx;
-}
-
-.settle-undo-btn {
-  font-size: 22rpx;
-  color: #E91E63;
-  padding: 6rpx 18rpx;
-  border-radius: 20rpx;
-  background: #FFF0F3;
-}
-
-.settle-revoked-tag {
-  font-size: 20rpx;
-  color: #B39B8A;
-}
-
 /* 月度收支 KPI 卡片 */
 .kpi-panel {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 28rpx;
   padding: 24rpx 24rpx 28rpx;
   margin-bottom: 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(186, 104, 200, 0.08);
+  box-shadow: 0 4rpx 16rpx rgba(198, 118, 140, 0.13);
 }
 
 .kpi-header {
@@ -427,10 +167,10 @@ page {
 
 /* 账单明细列表 */
 .bills-section {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 28rpx;
   padding: 28rpx 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(186, 104, 200, 0.08);
+  box-shadow: 0 4rpx 16rpx rgba(198, 118, 140, 0.13);
 }
 
 .section-title {
@@ -497,6 +237,7 @@ page {
 /* 分类图标背景 */
 .cat-dining { background: #FFF3E0; }
 .cat-dating { background: #FCE4EC; }
+.cat-transport { background: #E1F5FE; }
 .cat-movie { background: #EDE7F6; }
 .cat-gift { background: #FFEBEE; }
 .cat-daily { background: #E8F5E9; }
@@ -557,29 +298,6 @@ page {
   color: #00796B;
 }
 
-.tag-settled {
-  background: #E8F5E9;
-  color: #2E7D32;
-  display: inline-flex;
-  align-items: center;
-  gap: 4rpx;
-}
-
-.settled-dot {
-  font-size: 14rpx;
-  color: #4CAF50;
-}
-
-.tag-pending {
-  background: #FFF3E0;
-  color: #EF6C00;
-}
-
-/* 已结清的账单卡片略微柔和 */
-.bill-card.is-settled {
-  opacity: 0.92;
-}
-
 .bill-right {
   display: flex;
   flex-direction: column;
@@ -594,12 +312,6 @@ page {
   color: #5A4636;
 }
 
-.bill-del-btn {
-  font-size: 20rpx;
-  color: #EF5350;
-  padding: 4rpx 10rpx;
-}
-
 /* 行尾「更多」按钮：替代常驻红字删除，避免误触 */
 .bill-more-btn {
   font-size: 28rpx;
@@ -610,7 +322,7 @@ page {
   padding: 8rpx 6rpx;
 }
 
-/* 记账弹窗 Modal */
+/* 记账弹窗 Modal：由 wx:if 控制显隐，这里只负责布局与入场上滑 */
 .modal-mask {
   position: fixed;
   top: 0;
@@ -621,14 +333,6 @@ page {
   display: flex;
   align-items: flex-end;
   z-index: 999;
-  visibility: hidden;
-  opacity: 0;
-  transition: all 0.25s ease;
-}
-
-.modal-mask.show {
-  visibility: visible;
-  opacity: 1;
 }
 
 .modal-content {
@@ -636,7 +340,7 @@ page {
   max-height: 88vh;
   display: flex;
   flex-direction: column;
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 36rpx 36rpx 0 0;
   padding: 32rpx 32rpx 0;
   box-sizing: border-box;
@@ -657,7 +361,7 @@ page {
   padding: 20rpx 0 calc(20rpx + env(safe-area-inset-bottom));
   padding-bottom: calc(20rpx + constant(safe-area-inset-bottom));
   padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-  background: #FFFFFF;
+  background: #FFF8F3;
 }
 
 @keyframes slideUp {
@@ -771,7 +475,7 @@ page {
 }
 
 .segment-btn.active {
-  background: #FFFFFF;
+  background: #FFF8F3;
   color: #E91E63;
   font-weight: bold;
   box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
