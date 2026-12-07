@@ -1,8 +1,10 @@
 // 家：余额 · 心情系数 · 快捷赞美 · 积分变动记录 · 冷暴力预警
 const api = require('../../lib/api')
 const realtime = require('../../lib/realtime')
+const momentsBadge = require('../../lib/momentsBadge')
 const config = require('../../lib/config')
 const { greeting, isCloudFile, formatTxTime, typeMeta } = require('../../utils/format')
+const { mergeDecayRows } = require('../../utils/txMerge')
 
 // 快捷赞美预设理由
 const PRAISE_REASONS = [
@@ -94,7 +96,6 @@ Page({
     wheelTransition: 'none',
     isSpinning: false,
     wheelResult: null,
-    wheelResultBy: '', // 结果由 TA 转出时显示「TA 抽的」
 
     // 食物清单编辑相关
     foodInputName: '',
@@ -122,6 +123,7 @@ Page({
   onShow() {
     this.ensureData()
     realtime.heartbeat()
+    momentsBadge.refresh()
     this._startOnlineTimer()
     this.fetchPuzzleStatus()
     this.fetchPetData()
@@ -131,12 +133,10 @@ Page({
 
   onHide() {
     this._stopOnlineTimer()
-    this.stopFoodPolling()
   },
 
   onUnload() {
     this._stopOnlineTimer()
-    this.stopFoodPolling()
     if (this._spinTimer) clearTimeout(this._spinTimer)
     realtime.off('users', this._userCb)
     realtime.off('transactions', this._txCb)
@@ -230,9 +230,9 @@ Page({
     this.calcTogetherDays()
   },
 
-  // 流水变化 → 刷新家页最近列表（仅显示最近 5 条）
+  // 流水变化 → 刷新家页最近列表（仅显示最近 5 条；同一次降温的双方流水合并为一条）
   onTxRefresh() {
-    const all = realtime.getTransactions().slice(0, 5)
+    const all = mergeDecayRows(realtime.getTransactions()).slice(0, 5)
     this.setData({
       recentTx: all.map(t => ({
         ...t,
@@ -525,6 +525,14 @@ Page({
         this._checkingDecay = false
         if (res && res.decayed) {
           const { pendingDays, myDeducted } = res
+          if (!myDeducted) {
+            // 自己已到 50 分保底，只是对方的积分被扣了，不打扰本人
+            realtime.fetchOnce().then(() => {
+              this.refresh()
+              this.onTxRefresh()
+            })
+            return
+          }
           // 如果产生扣分，弹窗温和提醒双方互动
           wx.showModal({
             title: '❄️ 小窝有点变冷了',
@@ -544,9 +552,8 @@ Page({
       })
   },
 
-  // ======== 今天吃什么（双人共享转盘） ========
-  // 清单与抽奖结果都存在云端，双方看到同一份清单、同一个结果。
-  // 弹窗打开期间轻量轮询（2 秒），TA 转动后这边自动同步到同一结果。
+  // ======== 今天吃什么（房间共享清单） ========
+  // 只有食物清单存在云端、双方共享；抽奖结果的随机与动画全在本机完成，不上云也不同步。
 
   // 把清单渲染成转盘扇区并计算扇区角度
   updateFoodWheelData(list) {
@@ -574,7 +581,7 @@ Page({
     })
   },
 
-  // 读取云端清单与最近结果；首次读取时把本地旧清单一次性迁移上去
+  // 读取云端共享清单；首次读取时把本地旧清单一次性迁移上去
   fetchFoodWheel() {
     const local = wx.getStorageSync('custom_food_list')
     const localNames = Array.isArray(local) ? local.map(x => x && x.name).filter(Boolean) : []
@@ -587,57 +594,13 @@ Page({
     })
   },
 
-  // 应用服务端数据：清单变化则重绘转盘，结果变化则转动到新结果
+  // 应用云端清单：内容有变化才重绘，避免无谓的 setData
   applyFoodWheel(data) {
-    if (!data) return
-    const items = data.items || []
+    const items = (data && data.items) || []
     const sig = items.map(i => i.id + ':' + i.name).join('|')
-    if (sig !== this._foodSig) {
-      this._foodSig = sig
-      this.updateFoodWheelData(items)
-    }
-
-    // 本次是弹窗刚打开后的第一次拉取：历史结果直接摆到位，不做转动动画
-    const isFirstLoad = this._foodFirstLoad
-    this._foodFirstLoad = false
-
-    const result = data.result || null
-    const at = result ? result.at : 0
-    if (at === this._foodResultAt) return
-    // 自己正在转时不插队，等这一轮转完再同步
-    if (this.data.isSpinning) return
-    this._foodResultAt = at
-
-    if (!result) {
-      this.setData({ wheelResult: null, wheelResultBy: '' })
-      return
-    }
-
-    const idx = items.findIndex(i => i.id === result.id)
-    if (idx < 0) {
-      this.setData({ wheelResult: result, wheelResultBy: this.foodResultBy(result) })
-      return
-    }
-
-    if (isFirstLoad) {
-      this.setData({
-        wheelRotation: this.foodTargetRotation(idx, items.length, 0),
-        wheelTransition: 'none',
-        wheelResult: result,
-        wheelResultBy: this.foodResultBy(result),
-      })
-      return
-    }
-
-    this.spinToIndex(idx, items.length)
-    this.setData({ wheelResultBy: this.foodResultBy(result) })
-  },
-
-  // 「TA 抽的」提示：自己转出的结果不额外标注
-  foodResultBy(result) {
-    const me = realtime.getMe()
-    if (!result || !me || result.byOpenid === me.openid) return ''
-    return (result.byName || 'TA') + ' 抽的'
+    if (sig === this._foodSig) return
+    this._foodSig = sig
+    this.updateFoodWheelData(items)
   },
 
   // 让第 idx 个扇区中心对准顶部指针所需的角度
@@ -673,47 +636,19 @@ Page({
   },
 
   openFoodWheel() {
-    this._foodFirstLoad = true
-    // 清掉上次看到的 result 时间戳，重新打开时把最近一次结果直接摆到位
-    this._foodResultAt = null
-    this.setData({
-      showFoodWheel: true,
-      wheelResult: null,
-      wheelResultBy: '',
-    })
+    this.setData({ showFoodWheel: true, wheelResult: null })
     this.fetchFoodWheel().catch(err => {
       this.setData({ showFoodWheel: false })
       wx.showToast({ title: err.message || '转盘加载失败', icon: 'none' })
     })
-    this.startFoodPolling()
   },
 
   closeFoodWheel() {
-    this.stopFoodPolling()
     if (this._spinTimer) clearTimeout(this._spinTimer)
     this.setData({ showFoodWheel: false, isSpinning: false })
   },
 
-  // 弹窗开着时轮询：TA 在另一台手机上转动，这边跟着转
-  startFoodPolling() {
-    this.stopFoodPolling()
-    this._foodPollTimer = setInterval(() => {
-      if (!this.data.showFoodWheel) {
-        this.stopFoodPolling()
-        return
-      }
-      this.fetchFoodWheel().catch(() => {})
-    }, 2000)
-  },
-
-  stopFoodPolling() {
-    if (this._foodPollTimer) {
-      clearInterval(this._foodPollTimer)
-      this._foodPollTimer = null
-    }
-  },
-
-  // 开始转动抽奖：结果由服务端决定，双方看到同一个
+  // 开始转动抽奖：随机与动画都在本机完成
   spinFoodWheel() {
     if (this.data.isSpinning) return
     const list = this.data.foodWheelList
@@ -721,12 +656,8 @@ Page({
       wx.showToast({ title: '请至少保留2种食物哦', icon: 'none' })
       return
     }
-    this._foodFirstLoad = false
-    api.call('foodWheelSpin')
-      .then(data => this.applyFoodWheel(data))
-      .catch(err => {
-        wx.showToast({ title: err.message || '抽奖失败', icon: 'none' })
-      })
+    const idx = Math.floor(Math.random() * list.length)
+    this.spinToIndex(idx, list.length)
   },
 
   // 打开食物清单管理

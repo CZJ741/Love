@@ -285,6 +285,8 @@
   max-width: 100rpx;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* 合并后的降温记录要同时显示两个人，放宽截断宽度 */
+.tx-to-user-wide { max-width: 290rpx; }
 .tx-val {
   font-size: 24rpx; font-weight: 700; flex-shrink: 0; margin-left: 10rpx;
 }
@@ -304,7 +306,7 @@
 }
 .feature-item {
   position: relative;
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 24rpx;
   padding: 24rpx 12rpx 20rpx;
   display: flex;
@@ -312,7 +314,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  box-shadow: 0 4rpx 16rpx rgba(191, 166, 154, 0.12);
+  box-shadow: 0 4rpx 16rpx rgba(198, 150, 140, 0.15);
   border: 2rpx solid rgba(255, 235, 237, 0.8);
   transition: transform 0.15s ease, background 0.15s ease;
   box-sizing: border-box;
@@ -412,7 +414,7 @@
 
 /* ── 游戏大厅独占一行入口 ── */
 .game-lobby-entry {
-  background: linear-gradient(135deg, #FFFFFF 0%, #FFF8FA 100%);
+  background: linear-gradient(135deg, #FFF8F3 0%, #FFEFF3 100%);
   border-radius: 28rpx;
   padding: 24rpx 28rpx;
   display: flex;
@@ -575,7 +577,7 @@
 /* 恋爱纪念日设定弹窗 */
 .date-modal {
   position: relative;
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 36rpx;
   padding: 36rpx 32rpx;
   width: 580rpx;
@@ -656,7 +658,7 @@
 /* ── 食物转盘主弹窗 ── */
 .food-wheel-modal {
   position: relative;
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 36rpx;
   padding: 36rpx 28rpx 32rpx;
   width: 650rpx;
@@ -831,11 +833,6 @@
   font-weight: 800;
   color: #D81B60;
 }
-.srb-by {
-  font-size: 20rpx;
-  color: #BCAAA4;
-  margin-left: 12rpx;
-}
 
 .spin-hint-box {
   padding: 14rpx 20rpx;
@@ -849,7 +846,7 @@
 /* ── 食物列表管理弹窗 ── */
 .food-manage-modal {
   position: relative;
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 36rpx;
   padding: 32rpx 28rpx;
   width: 660rpx;

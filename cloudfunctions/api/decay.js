@@ -1,9 +1,9 @@
-// 积分削减机制：当双方超过 3 天未互动时，每天自动削减双方积分各 5 分（最低扣至 0 分止）
+// 积分削减机制：双方连续 3 天没有新互动后开始降温
+//   未互动第 3~19 天：每天各扣 10 分；第 20 天起：每天各扣 20 分；
+//   单次最多结算 7 天；每人余额保留 50 分保底，不足 50 分当天不扣。
 const { db, _, getUserByOpenid, getRoomUsers, getRoomById, cnDateStr } = require('./helpers')
 const { record } = require('./transactions')
-
-const THREE_DAYS_MS = 3 * 24 * 3600 * 1000 // 3天（72小时）
-const DECAY_DAILY_POINTS = 5 // 每天削减5分
+const { planSettlement, deductableFrom } = require('./decayRules')
 
 /**
  * 检查并执行积分削减
@@ -59,35 +59,18 @@ async function checkDecay(event, ctx) {
     }
   }
 
-  const now = Date.now()
-  const diffMs = now - lastActiveTs
-
-  // 未满 3 天，不触发削减
-  if (diffMs < THREE_DAYS_MS) {
+  // 3. 计算本次应结算的天数与分值（未满 3 天返回 null）
+  const plan = planSettlement({
+    lastActiveTs,
+    lastDecayDate: roomDoc.lastDecayDate,
+    todayStr,
+    now: Date.now(),
+  })
+  if (!plan) {
     return { code: 0, data: { decayed: false } }
   }
 
-  // 3. 计算超期天数
-  const decayStartTs = lastActiveTs + THREE_DAYS_MS
-  const startDateStr = new Date(decayStartTs + 8 * 3600 * 1000).toISOString().slice(0, 10)
-
-  let baseDateStr = roomDoc.lastDecayDate || ''
-  if (!baseDateStr || baseDateStr < startDateStr) {
-    baseDateStr = startDateStr
-  }
-
-  const dBase = new Date(baseDateStr + 'T00:00:00+08:00')
-  const dToday = new Date(todayStr + 'T00:00:00+08:00')
-  const diffDays = Math.round((dToday - dBase) / (24 * 3600 * 1000))
-
-  let pendingDays = roomDoc.lastDecayDate ? diffDays : (diffDays + 1)
-  if (pendingDays <= 0) {
-    pendingDays = 1
-  }
-
-  // 单次结算最多累计 7 天（35分），避免长期未上线一次性扣分过多带来挫败感
-  pendingDays = Math.min(pendingDays, 7)
-  const pointsToDeduct = pendingDays * DECAY_DAILY_POINTS
+  const { pendingDays, points: pointsToDeduct } = plan
 
   // 4. 原子锁定：更新房间 lastDecayDate，防止并发重复扣分
   const lockRes = await db.collection('rooms').where({
@@ -104,13 +87,12 @@ async function checkDecay(event, ctx) {
     return { code: 0, data: { decayed: false } }
   }
 
-  // 5. 对房间内双方执行扣分（扣至 0 为止）并写入流水
+  // 5. 对房间内双方执行扣分（保留 50 分保底）并写入流水
   let myDeducted = 0
   let partnerDeducted = 0
 
   for (const u of roomUsers) {
-    const currentBal = u.balance || 0
-    const actual = Math.min(pointsToDeduct, currentBal)
+    const actual = Math.min(pointsToDeduct, deductableFrom(u.balance))
 
     if (actual > 0) {
       await record({
@@ -147,7 +129,8 @@ async function checkDecay(event, ctx) {
     code: 0,
     msg: '已结算未互动积分削减',
     data: {
-      decayed: true,
+      // 双方都已触到 50 分保底时没有实际扣分，按未触发返回，避免前端天天弹窗
+      decayed: myDeducted > 0 || partnerDeducted > 0,
       pendingDays,
       pointsToDeduct,
       myDeducted,

@@ -113,6 +113,7 @@
       <live2d-pet
         compactMode="{{true}}"
         pet="{{petData}}"
+        partner-name="{{partnerJoined ? partner.nickname : ''}}"
         bindinteract="onPetInteract"
         binddoubletap="goPetPage"
       />
@@ -136,8 +137,8 @@
       >
         <text class="tx-icon">{{item._meta.emoji}}</text>
         <text class="tx-reason">{{item.reason}}</text>
-        <text class="tx-to-user">→ {{item.toUser}}</text>
-        <text class="tx-val num {{item.amount > 0 ? 'pos' : 'neg'}}">{{item.amount > 0 ? '+' + item.amount : item.amount}}</text>
+        <text class="tx-to-user {{item._merged ? 'tx-to-user-wide' : ''}}">→ {{item._nameText || item.toUser}}</text>
+        <text wx:if="{{!item._splitAmount}}" class="tx-val num {{item.amount > 0 ? 'pos' : 'neg'}}">{{item._valText || (item.amount > 0 ? '+' + item.amount : item.amount)}}</text>
         <text class="tx-time">{{item._time}}</text>
       </view>
     </view>
@@ -202,13 +203,13 @@
       <text class="fi-desc">双人爱心共养</text>
     </view>
 
-    <!-- 小金库记账 / AA -->
+    <!-- 小金库记账 -->
     <view class="feature-item" bindtap="goBilling">
       <view class="fi-icon-wrap fi-billing">
         <text class="fi-emoji">💰</text>
       </view>
-      <text class="fi-title">小金库AA</text>
-      <text class="fi-desc">记账零糊涂</text>
+      <text class="fi-title">小金库</text>
+      <text class="fi-desc">双人记账</text>
     </view>
 
     <!-- 恋爱清单（心愿待办） -->
@@ -288,7 +289,7 @@
         <view class="d-row"><text class="d-label">发起方</text><text class="d-val">{{txDetail.fromUser}}</text></view>
         <view class="d-row"><text class="d-label">接收方</text><text class="d-val">{{txDetail.toUser}}</text></view>
         <view class="d-row"><text class="d-label">时间</text><text class="d-val">{{txDetail._time}}</text></view>
-        <view class="d-row"><text class="d-label">数额</text><text class="d-val num {{txDetail.amount > 0 ? 'pos' : 'neg'}}">{{txDetail.amount > 0 ? '+' + txDetail.amount : txDetail.amount}}</text></view>
+        <view class="d-row"><text class="d-label">数额</text><text class="d-val num {{txDetail.amount > 0 ? 'pos' : 'neg'}}">{{txDetail._amountText || (txDetail.amount > 0 ? '+' + txDetail.amount : txDetail.amount)}}</text></view>
       </view>
       <button class="btn secondary submit-btn" bindtap="closeTxDetail">关闭</button>
     </view>
@@ -359,7 +360,6 @@
         <text class="srb-tag">🎯 本次决定吃：</text>
         <view class="srb-val">
           <text class="srb-name">{{wheelResult.name}}</text>
-          <text wx:if="{{wheelResultBy}}" class="srb-by">{{wheelResultBy}}</text>
         </view>
       </view>
       <view class="spin-hint-box" wx:else>
