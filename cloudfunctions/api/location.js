@@ -1,6 +1,7 @@
 // 双人情侣定位与朝向共享模块
 // 只有在双方均授权同意后，才共享位置与朝向信息（保护情侣隐私安全）
 const { db, _, getUserByOpenid, getRoomUsers, withAvatarUrls } = require('./helpers')
+const { shouldSkipUpdate } = require('./locationRules')
 
 // 获取或初始化定位配置及双方数据
 async function locationGet(event, ctx) {
@@ -124,6 +125,12 @@ async function locationUpdate(event, ctx) {
     direction: direction !== undefined ? Number(direction) : 0, // 朝向角度（0~360度）
     address: String(address || '').slice(0, 100),
     updatedAt: Date.now()
+  }
+
+  // 位置几乎没动、朝向没变、且距上次上报不足 2 分钟：直接跳过写库（省一次写操作）
+  const prevPos = (locDoc.positions || {})[OPENID] || null
+  if (shouldSkipUpdate(prevPos, posData)) {
+    return { code: 0, data: prevPos }
   }
 
   await db.collection('locations').doc(locDoc._id).update({

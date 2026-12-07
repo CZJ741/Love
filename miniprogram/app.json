@@ -25,6 +25,11 @@
       "desc": "用于在双人小窝中与伴侣共享位置及距离朝向"
     }
   },
+  "requiredPrivateInfos": [
+    "getLocation",
+    "startLocationUpdate",
+    "onLocationChange"
+  ],
   "window": {
     "backgroundColor": "#FFEBED",
     "backgroundTextStyle": "dark",
@@ -36,7 +41,7 @@
   "tabBar": {
     "color": "#BFA69A",
     "selectedColor": "#F48FB1",
-    "backgroundColor": "#FFFFFF",
+    "backgroundColor": "#FFF8F3",
     "borderStyle": "white",
     "list": [
       { "pagePath": "pages/home/home", "text": "家", "iconPath": "images/tabbar/home.png", "selectedIconPath": "images/tabbar/home-active.png" },

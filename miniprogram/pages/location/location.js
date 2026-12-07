@@ -1,5 +1,9 @@
 // 查找（情侣共享定位与朝向）页面逻辑
 const api = require('../../lib/api')
+const locationShare = require('../../lib/locationShare')
+
+// 停留页面时拉取对方位置的间隔：够实时，又不至于频繁调用云函数
+const PARTNER_POLL_INTERVAL_MS = 10 * 1000
 
 // 根据角度转为易读方位（东/南/西/北等）
 function degToCompass(deg) {
@@ -86,7 +90,6 @@ Page({
   },
 
   onLoad() {
-    this._compassRunning = false
     this.fetchData()
   },
 
@@ -94,16 +97,18 @@ Page({
     this.fetchData(true)
     if (this.data.myAgreed) {
       this.startCompassListener()
-      this.startLocationReporting()
     }
+    this.startPartnerPolling()
   },
 
   onHide() {
     this.stopCompassListener()
+    this.stopPartnerPolling()
   },
 
   onUnload() {
     this.stopCompassListener()
+    this.stopPartnerPolling()
   },
 
   onPullDownRefresh() {
@@ -135,7 +140,11 @@ Page({
 
         if (myAgreed) {
           this.startCompassListener()
-          this.startLocationReporting()
+          // 云端状态为准：同步全局同步器的开关，并立即取一次最新位置
+          locationShare.setEnabled(true)
+          this.pullMyPosition()
+        } else {
+          locationShare.setEnabled(false)
         }
 
         if (bothAgreed) {
@@ -213,9 +222,10 @@ Page({
     api.call('locationToggleShare', { agreed })
       .then(() => {
         this.setData({ myAgreed: agreed })
+        locationShare.setEnabled(agreed)
         if (agreed) {
           this.startCompassListener()
-          this.startLocationReporting()
+          this.pullMyPosition()
         } else {
           this.stopCompassListener()
         }
@@ -245,40 +255,37 @@ Page({
     })
   },
 
-  // 3. 监听罗盘（获取当前手机朝向角度）
+  // 3. 罗盘朝向由全局同步器统一驱动，页面只订阅显示
   startCompassListener() {
-    if (this._compassRunning) return
-    this._compassRunning = true
-    wx.startCompass({
-      success: () => {
-        wx.onCompassChange(res => {
-          const deg = Math.round(res.direction)
-          const desc = degToCompass(deg)
-          this.setData({
-            myDirection: deg,
-            directionDesc: desc
-          })
-        })
-      }
-    })
+    if (this._compassHandler) return
+    this._compassHandler = deg => {
+      this.setData({
+        myDirection: deg,
+        directionDesc: degToCompass(deg),
+      })
+    }
+    locationShare.onDirection(this._compassHandler)
+    // 先补一次当前朝向，避免首帧显示 0°
+    const deg = locationShare.getDirection()
+    this._compassHandler(deg)
   },
 
   stopCompassListener() {
-    if (!this._compassRunning) return
-    this._compassRunning = false
-    wx.stopCompass()
+    if (!this._compassHandler) return
+    locationShare.offDirection(this._compassHandler)
+    this._compassHandler = null
   },
 
-  // 4. 获取本机经纬度并上报云端
-  startLocationReporting() {
+  // 4. 取一次本机经纬度，更新页面并交由全局同步器上报
+  pullMyPosition() {
     wx.getLocation({
       type: 'gcj02',
       isHighAccuracy: true,
       success: res => {
         const { latitude, longitude } = res
         const direction = this.data.myDirection || 0
-
         const nowMs = Date.now()
+
         this.setData({
           mapCenterLat: latitude,
           mapCenterLng: longitude,
@@ -286,22 +293,50 @@ Page({
           myUpdatedTimeText: formatLocTime(nowMs),
         })
 
-        // 调用云函数更新位置与朝向
-        api.call('locationUpdate', {
-          latitude,
-          longitude,
-          direction
-        }).then(() => {
-          if (this.data.bothAgreed) {
-            this.updateMapAndDistance()
-          }
-        }).catch(() => {})
+        // 上报统一走同步器：它带节流，且会在前台持续更新
+        locationShare.report({ latitude, longitude, direction })
+          .then(() => {
+            if (this.data.bothAgreed) {
+              this.updateMapAndDistance()
+            }
+          })
       },
       fail: () => {}
     })
   },
 
-  // 5. 更新地图标记与距离朝向计算
+  // 5. 停留页面期间轮询双方位置，让对方的移动也能实时看到
+  startPartnerPolling() {
+    if (this._partnerTimer) return
+    this._partnerTimer = setInterval(() => {
+      // 页面隐藏或双方尚未同时授权时无需拉取
+      if (!this.data.bothAgreed) return
+      api.call('locationGet', {})
+        .then(res => {
+          if (!res) return
+          const { myPos, partnerPos } = res
+          const myUpdatedTimeText = myPos && myPos.updatedAt ? formatLocTime(myPos.updatedAt) : ''
+          const partnerUpdatedTimeText = partnerPos && partnerPos.updatedAt ? formatLocTime(partnerPos.updatedAt) : ''
+          this.setData({
+            myPos,
+            partnerPos,
+            myAddress: (myPos && myPos.address) || '',
+            myUpdatedTimeText,
+            partnerUpdatedTimeText,
+          })
+          this.updateMapAndDistance()
+        })
+        .catch(() => {})
+    }, PARTNER_POLL_INTERVAL_MS)
+  },
+
+  stopPartnerPolling() {
+    if (!this._partnerTimer) return
+    clearInterval(this._partnerTimer)
+    this._partnerTimer = null
+  },
+
+  // 6. 更新地图标记与距离朝向计算
   updateMapAndDistance() {
     const { myPos, partnerPos, me, partner } = this.data
     if (!myPos || !partnerPos) {
@@ -400,7 +435,7 @@ Page({
   },
 
   refreshLocation() {
-    this.startLocationReporting()
+    this.pullMyPosition()
     this.fetchData(true).then(() => {
       wx.showToast({ title: '已同步最新定位', icon: 'none' })
     })
