@@ -75,6 +75,7 @@ Page({
     selectedFurnitureId: '',
 
     // 伴侣同步与动态浮条
+    partner: null,
     partnerToast: '',
     showPartnerToast: false,
 
@@ -148,7 +149,8 @@ Page({
         const {
           pet,
           shopList,
-          dailyCoinLimit
+          dailyCoinLimit,
+          partner
         } = res
 
         const oldAction = this.data.pet && this.data.pet.lastActionText
@@ -220,6 +222,7 @@ Page({
         this.setData({
           pet: processedPet,
           me: res.me || this.data.me,
+          partner: partner || null,
           currentScene: activeScene,
           currentSceneName: (SCENES.find(scene => scene.id === activeScene) || SCENES[0]).name,
           furnitureSceneTab: activeScene,

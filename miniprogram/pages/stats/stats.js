@@ -1,6 +1,7 @@
 // 我：积分明细 · 互动热力图 · 冷暴力预警 · 个人设置
 const api = require('../../lib/api')
 const realtime = require('../../lib/realtime')
+const momentsBadge = require('../../lib/momentsBadge')
 const { formatTxTime, typeMeta, dateStr, addDays, isCloudFile } = require('../../utils/format')
 const { uploadImageWithCompress } = require('../../lib/image')
 
@@ -33,7 +34,7 @@ Page({
     this._ucb = realtime.on('users', this.refresh.bind(this))
     this._tcb = realtime.on('transactions', this.onTx.bind(this))
   },
-  onShow() { this.ensure() },
+  onShow() { this.ensure(); momentsBadge.refresh() },
   onUnload() {
     realtime.off('users', this._ucb)
     realtime.off('transactions', this._tcb)

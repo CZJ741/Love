@@ -1,6 +1,7 @@
 // 任务：加分/扣分
 const api = require('../../lib/api')
 const realtime = require('../../lib/realtime')
+const momentsBadge = require('../../lib/momentsBadge')
 const { ADD_REASONS, DEDUCT_REASONS } = require('../../lib/constants')
 const { isCloudFile } = require('../../utils/format')
 
@@ -31,6 +32,7 @@ Page({
   onShow() {
     this.ensure()
     realtime.heartbeat()
+    momentsBadge.refresh()
   },
   onUnload() {
     realtime.off('users', this._ucb)

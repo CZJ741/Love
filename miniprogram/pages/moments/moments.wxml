@@ -146,8 +146,7 @@
           <!-- 评论预览（最多2条） -->
           <view wx:if="{{item.comments && item.comments.length}}" class="tl-card-comments">
             <view wx:for="{{item.comments}}" wx:for-item="c" wx:for-index="cidx" wx:key="id" wx:if="{{cidx < 2}}" class="tl-card-c-item">
-              <text class="c-preview-author">{{c.author}}：</text>
-              <text class="c-preview-text">{{c.text}}</text>
+              <view class="c-preview-body"><text class="c-preview-author">{{c.author}}：</text><text class="c-preview-text">{{c.text}}</text></view>
             </view>
             <text wx:if="{{item.commentCount > 2}}" class="c-preview-more">共 {{item.commentCount}} 条评论...</text>
           </view>
@@ -245,15 +244,16 @@
 
           <!-- 评论输入框 -->
           <view class="detail-c-input-bar">
-            <input
+            <textarea
               class="detail-c-input"
               placeholder="写下你想对TA说的话..."
               placeholder-class="c-input-ph"
               value="{{commentInput}}"
               bindinput="onCommentInput"
-              confirm-type="send"
-              bindconfirm="sendComment"
               maxlength="200"
+              auto-height
+              show-confirm-bar="{{false}}"
+              cursor-spacing="24"
             />
             <button
               class="btn detail-c-send-btn"

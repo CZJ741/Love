@@ -182,7 +182,14 @@ function startWatches() {
     onError: e => console.error('[realtime] transactions watch error:', e),
   }))
 
-  // 3. 监听 wishes：心愿状态实时推送
+  // 3. 监听 moments：只为时间轴「对方有新帖」红点提供信号，不参与页面列表渲染。
+  // 不加 orderBy/limit，避免依赖复合索引；排序与展示仍以云函数拉回的列表为准。
+  watchers.push(getDB().collection('moments').where({ roomId }).watch({
+    onChange: snap => emit('moments-live', snap.docs || []),
+    onError: e => console.error('[realtime] moments watch error:', e),
+  }))
+
+  // 4. 监听 wishes：心愿状态实时推送
   watchers.push(getDB().collection('wishes').where({ roomId }).watch({
     onChange: snap => {
       const newlyCompleted = []

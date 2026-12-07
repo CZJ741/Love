@@ -1,6 +1,8 @@
 // app.js —— 子&然 小窝
 const api = require('./lib/api')
 const realtime = require('./lib/realtime')
+const momentsBadge = require('./lib/momentsBadge')
+const locationShare = require('./lib/locationShare')
 const config = require('./lib/config')
 
 App({
@@ -37,6 +39,9 @@ App({
     if (config.envId) initOpts.env = config.envId
     wx.cloud.init(initOpts)
 
+    // 恢复位置共享开关（是否真的开始上报由 onShow 决定）
+    locationShare.init()
+
     // 关键：先从缓存立即初始化 realtime（设置 roomId/openid，启动 watch 与 fetchOnce），
     // 不等 login 云函数返回。否则页面 onLoad/onShow 时 roomId 仍为空，fetchOnce 直接跳过。
     const saved = wx.getStorageSync('myProfile')
@@ -44,6 +49,7 @@ App({
       this.globalData.myOpenid = saved.openid
       // 立即启动实时数据层（不等待 login 异步结果）
       realtime.init(saved.roomId, saved.openid)
+      momentsBadge.init()
       console.log('[app] realtime.init done, roomId:', saved.roomId)
 
       // 有档案则直接进入家页面，跳过引导页
@@ -73,10 +79,16 @@ App({
   onShow() {
     // 小程序切回前台：恢复长连接并拉取最新快照
     realtime.resumeWatches()
+    // 在非 tab 页时红点接口调用会失败，回到前台补一次
+    momentsBadge.refresh()
+    // 开了位置共享就恢复前台定位同步
+    locationShare.resume()
   },
 
   onHide() {
     // 小程序切到后台：休眠实时监听，停止持续消耗配额与流量
     realtime.pauseWatches()
+    // 停止定位取点，不申请后台定位权限
+    locationShare.pause()
   },
 })

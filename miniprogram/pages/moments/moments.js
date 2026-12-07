@@ -1,6 +1,7 @@
 // 时间轴：两人专属日记。发帖子支持文本+图片，自动时间也可手动填写。
 const api = require('../../lib/api')
 const realtime = require('../../lib/realtime')
+const momentsBadge = require('../../lib/momentsBadge')
 const { isCloudFile, parseTs, parseDate } = require('../../utils/format')
 const { uploadImageWithCompress } = require('../../lib/image')
 
@@ -92,6 +93,7 @@ Page({
     this._loadData()
   },
   onShow() {
+    momentsBadge.setViewing(true)
     realtime.heartbeat()
     this._loadData()
   },
@@ -101,6 +103,7 @@ Page({
     }
   },
   onHide() {
+    momentsBadge.setViewing(false)
     if (this.data.showDrawer) this.setData({ showDrawer: false })
   },
   onUnload() {
@@ -176,19 +179,7 @@ Page({
       const isMe = me && m.openid === me.openid
       const author = isMe ? me : (partner && m.openid === partner.openid ? partner : null)
       const avatar = author ? author.avatar : (m.avatar || '📝')
-      const comments = (m.comments || []).map(c => {
-        const cAuthor = me && c.openid === me.openid ? me : (partner && c.openid === partner.openid ? partner : null)
-        const cAvatar = cAuthor ? cAuthor.avatar : (c.avatar || '🐰')
-        const cName = cAuthor ? (cAuthor.nickname || cAuthor.name) : (c.author || '神秘人')
-        return {
-          ...c,
-          author: cName,
-          avatar: cAvatar,
-          avatarImg: isCloudFile(cAvatar),
-          timeStr: formatCommentTime(c.createdAt),
-          canDelete: (me && c.openid === me.openid) || (me && m.openid === me.openid),
-        }
-      })
+      const comments = this._buildComments(m, me, partner)
       grouped.push({
         ...m,
         key: m._id,
@@ -359,19 +350,11 @@ Page({
     if (!card || !card._id) return
     const m = this.data.moments.find(x => x._id === card._id)
     if (!m) return
-    const d = parseDate(m.createdAt)
-    const hours = String(d.getHours()).padStart(2, '0')
-    const minutes = String(d.getMinutes()).padStart(2, '0')
     this.setData({
       showDetail: true,
       editMode: false,
-      detailItem: {
-        ...m,
-        dayStr: String(d.getDate()).padStart(2, '0'),
-        monthStr: (d.getMonth() + 1) + '月',
-        weekdayStr: WEEKDAYS[d.getDay()],
-        timeStr: `${hours}:${minutes}`,
-      },
+      commentInput: '',
+      detailItem: this._buildDetailItem(m),
     })
   },
 
@@ -483,17 +466,10 @@ Page({
     }
   },
 
-  // ======== 详情 ========
-  onTap(e) {
-    const idx = e.currentTarget.dataset.idx
-    const m = this.data.moments[idx]
-    if (!m) return
-    const d = parseDate(m.createdAt)
-    const hours = String(d.getHours()).padStart(2, '0')
-    const minutes = String(d.getMinutes()).padStart(2, '0')
-    const me = realtime.getMe()
-    const partner = realtime.getPartner()
-    const comments = (m.comments || []).map(c => {
+  // 评论的展示信息：作者名、头像链接、相对时间、能否删除。
+  // 头像可能是云存储 fileID，必须解析成可访问链接，否则界面会显示一串原始 ID。
+  _buildComments(m, me, partner) {
+    return (m.comments || []).map(c => {
       const cAuthor = me && c.openid === me.openid ? me : (partner && c.openid === partner.openid ? partner : null)
       const cAvatar = cAuthor ? cAuthor.avatar : (c.avatar || '🐰')
       const cName = cAuthor ? (cAuthor.nickname || cAuthor.name) : (c.author || '神秘人')
@@ -506,19 +482,37 @@ Page({
         canDelete: (me && c.openid === me.openid) || (me && m.openid === me.openid),
       }
     })
+  },
+
+  // 详情弹窗数据：时间文案 + 评论展示信息，普通卡片与往年今日共用
+  _buildDetailItem(m) {
+    const me = realtime.getMe()
+    const partner = realtime.getPartner()
+    const d = parseDate(m.createdAt)
+    const hours = String(d.getHours()).padStart(2, '0')
+    const minutes = String(d.getMinutes()).padStart(2, '0')
+    const comments = this._buildComments(m, me, partner)
+    return {
+      ...m,
+      comments,
+      commentCount: comments.length,
+      dayStr: String(d.getDate()).padStart(2, '0'),
+      monthStr: (d.getMonth() + 1) + '月',
+      weekdayStr: WEEKDAYS[d.getDay()],
+      timeStr: `${hours}:${minutes}`,
+    }
+  },
+
+  // ======== 详情 ========
+  onTap(e) {
+    const idx = e.currentTarget.dataset.idx
+    const m = this.data.moments[idx]
+    if (!m) return
     this.setData({
       showDetail: true,
       editMode: false,
       commentInput: '',
-      detailItem: {
-        ...m,
-        comments,
-        commentCount: comments.length,
-        dayStr: String(d.getDate()).padStart(2, '0'),
-        monthStr: (d.getMonth() + 1) + '月',
-        weekdayStr: WEEKDAYS[d.getDay()],
-        timeStr: `${hours}:${minutes}`,
-      },
+      detailItem: this._buildDetailItem(m),
     })
   },
   closeDetail() { this.setData({ showDetail: false, editMode: false, commentInput: '' }) },

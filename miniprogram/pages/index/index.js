@@ -1,6 +1,7 @@
 // 引导页：登录后自动进入小窝（首次自动建档，或通过邀请链接加入）
 const api = require('../../lib/api')
 const realtime = require('../../lib/realtime')
+const momentsBadge = require('../../lib/momentsBadge')
 
 Page({
   data: {
@@ -19,6 +20,7 @@ Page({
     if (saved && saved.openid && saved.roomId) {
       realtime.setMyOpenid(saved.openid)
       realtime.init(saved.roomId, saved.openid)
+      momentsBadge.init()
       wx.switchTab({ url: '/pages/home/home' })
       return
     }
@@ -49,6 +51,7 @@ Page({
     wx.setStorageSync('myProfile', save)
     realtime.setMyOpenid(me.openid)
     realtime.init(me.roomId, me.openid)
+    momentsBadge.init()
     if (data.room) realtime.seedRoom(data.room)
     if (data.roomDoc) realtime.setRoomDoc(data.roomDoc)
     wx.showToast({ title: data.msg || '进入小窝', icon: 'none' })

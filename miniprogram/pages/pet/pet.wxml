@@ -30,7 +30,7 @@
     </block>
     <!-- 核心角色：Live2D 宠物舞台 -->
     <view class="center-pet-wrap" catchtap="onTapPet">
-      <live2d-pet id="live2d-stage-pet" compactMode="{{true}}" bubbleSmall="{{true}}" pet="{{pet}}" bind:interact="onPetLive2DInteract" />
+      <live2d-pet id="live2d-stage-pet" compactMode="{{true}}" bubbleSmall="{{true}}" pet="{{pet}}" partner-name="{{partner.nickname}}" bind:interact="onPetLive2DInteract" />
     </view>
   </view>
 

@@ -1,3 +1,5 @@
+const { pickChatQuote } = require('../../utils/petQuotes')
+
 // Live2D 唯美可爱小狗双人桌宠组件逻辑
 Component({
   properties: {
@@ -8,6 +10,11 @@ Component({
     bubbleSmall: {
       type: Boolean,
       value: false,
+    },
+    // 对方昵称：用于把语录里的「TA」替换成真实称呼，取不到时退回「TA」
+    partnerName: {
+      type: String,
+      value: '',
     },
     pet: {
       type: Object,
@@ -130,7 +137,7 @@ Component({
       if (hour >= 23 || hour < 6) {
         greet = '呼噜呼噜... 已经很晚啦，快睡吧 zZ'
       } else if (hour >= 6 && hour < 9) {
-        greet = '早安主人！小狗摇着尾巴向你问好~'
+        greet = this._withPartnerName('早安{ta}！小狗摇着尾巴向你问好~', '主人')
       } else if (pet.hunger < 40) {
         greet = '呜呜... 小狗肚子咕咕叫了，求投喂肉干~'
       } else if (pet.mood > 85) {
@@ -144,12 +151,19 @@ Component({
     showBubble(text, duration = 3000) {
       if (this._bubbleTimer) clearTimeout(this._bubbleTimer)
       this.setData({
-        bubbleText: text,
+        bubbleText: this._withPartnerName(text),
         bubbleAnim: true
       })
       this._bubbleTimer = setTimeout(() => {
         this.setData({ bubbleText: '', bubbleAnim: false })
       }, duration)
+    },
+
+    // 4.0 把语录里的 {ta} 换成对方昵称；取不到昵称时用 fallback 兜底，避免出现空字
+    _withPartnerName(text, fallback = 'TA') {
+      if (typeof text !== 'string' || text.indexOf('{ta}') < 0) return text
+      const name = String(this.data.partnerName || '').trim()
+      return text.replace(/\{ta\}/g, name || fallback)
     },
 
     // 4.1 按宠物当前状态挑选对白（优先级从高到低，未命中返回空串）
@@ -211,15 +225,10 @@ Component({
       this._scheduleFx(() => this.setData({ isTapped: false }), 400)
       this._scheduleFx(() => this.setData({ showHeartFx: false }), 1200)
 
-      const quotes = [
-        '嗷呜~ 被摸得舒服极啦，呼噜呼噜！',
-        '扑进你怀里！双击我可以进入专属小窝哦~',
-        '尾巴摇成直升机竹蜻蜓！✨',
-        '汪！是不是要带我去吃好吃的呀？',
-        '歪头看着你：今天你们有想对方吗？'
-      ]
+      // 闲聊语录按当前时段筛选：夜里才成立的句子不会在大白天冒出来
+      const chatQuote = pickChatQuote(new Date().getHours())
       const stateQuote = this._pickStateQuote(this.data.pet)
-      const pick = stateQuote || quotes[Math.floor(Math.random() * quotes.length)]
+      const pick = stateQuote || chatQuote
       this.showBubble(pick, 1800)
 
       // 通知父组件触发即时互动保存
