@@ -44,7 +44,7 @@ page {
   display: flex;
   align-items: center;
   gap: 6rpx;
-  background: #FFFFFF;
+  background: #FFF8F3;
   color: #E91E63;
   padding: 12rpx 24rpx;
   border-radius: 28rpx;
@@ -85,17 +85,17 @@ page {
 
 /* 单个清单小事卡片 */
 .item-card {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 24rpx;
   padding: 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(186, 104, 200, 0.08);
+  box-shadow: 0 4rpx 16rpx rgba(198, 118, 140, 0.13);
   border: 2rpx solid transparent;
   transition: all 0.25s ease;
 }
 
 .item-card.is-done {
   border-color: #F8BBD0;
-  background: #FFFDFE;
+  background: #FFF4ED;
 }
 
 .item-main-row {
@@ -225,7 +225,7 @@ page {
 
 .modal-content {
   width: 100%;
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 36rpx 36rpx 0 0;
   padding: 32rpx 32rpx calc(60rpx + constant(safe-area-inset-bottom));
   padding: 32rpx 32rpx calc(60rpx + env(safe-area-inset-bottom));
@@ -313,7 +313,7 @@ page {
   height: 140rpx;
   border-radius: 16rpx;
   border: 2rpx dashed #F48FB1;
-  background: #FFFDFE;
+  background: #FFF4ED;
   display: flex;
   flex-direction: column;
   align-items: center;

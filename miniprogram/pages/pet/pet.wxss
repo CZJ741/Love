@@ -41,12 +41,12 @@ page {
   color: #9e526d;
   font-size: 62rpx;
   font-weight: 700;
-  background: rgba(255,255,255,.76);
+  background: rgba(255,248,243,.8);
   box-shadow: 0 6rpx 20rpx rgba(75,49,40,.12);
 }
 .scene-arrow-left { left: 14rpx; }
 .scene-arrow-right { right: 14rpx; }
-.scene-title { position:absolute; z-index:8; top:154rpx; left:50%; transform:translateX(-50%); padding:12rpx 26rpx; border-radius:28rpx; color:#805467; font-size:24rpx; font-weight:800; background:rgba(255,255,255,.74); }
+.scene-title { position:absolute; z-index:8; top:154rpx; left:50%; transform:translateX(-50%); padding:12rpx 26rpx; border-radius:28rpx; color:#805467; font-size:24rpx; font-weight:800; background:rgba(255,248,243,.78); }
 .scene-living { background:linear-gradient(180deg,#f5ddd0 0%,#fff0e5 57%,#c58f6c 57%,#ad7656 100%); }
 .scene-bedroom { background:linear-gradient(180deg,#d9d9f4 0%,#f3e7f7 57%,#a987aa 57%,#886b90 100%); }
 .scene-bathroom { background:linear-gradient(180deg,#cdeef0 0%,#effafa 57%,#a8d1d4 57%,#7db4bb 100%); }
@@ -331,7 +331,7 @@ page {
   width: 68rpx;
   height: 68rpx;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 248, 243, 0.88);
   backdrop-filter: blur(8rpx);
   display: flex;
   align-items: center;
@@ -371,7 +371,7 @@ page {
   top: 140rpx;
   left: 50%;
   transform: translateX(-50%) translateY(-20rpx);
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 248, 243, 0.94);
   backdrop-filter: blur(10rpx);
   border: 2rpx solid #F8BBD0;
   box-shadow: 0 6rpx 20rpx rgba(244, 143, 177, 0.28);
@@ -408,7 +408,7 @@ page {
   pointer-events: auto;
 }
 .stat-bubble {
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 248, 243, 0.86);
   backdrop-filter: blur(8rpx);
   border-radius: 28rpx;
   padding: 6rpx 14rpx;
@@ -445,7 +445,7 @@ page {
   width: 88rpx;
   height: 76rpx;
   border-radius: 26rpx;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 248, 243, 0.9);
   backdrop-filter: blur(10rpx);
   box-shadow: 0 6rpx 18rpx rgba(0, 0, 0, 0.1);
   display: flex;
@@ -491,7 +491,7 @@ page {
 }
 .modal-card {
   width: 100%;
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 36rpx 36rpx 0 0;
   box-sizing: border-box;
   animation: slideUp 0.25s ease-out;
@@ -544,7 +544,7 @@ page {
   border-radius: 16rpx;
 }
 .st-item.active {
-  background: #FFFFFF;
+  background: #FFF8F3;
   color: #E91E63;
   box-shadow: 0 4rpx 10rpx rgba(0, 0, 0, 0.05);
 }
@@ -1193,7 +1193,7 @@ page {
   transform: translateX(-50%);
   padding: 2rpx 16rpx;
   border-radius: 20rpx;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 248, 243, 0.88);
   color: #7A5A3A;
   font-size: 20rpx;
   font-weight: 700;
@@ -1217,7 +1217,7 @@ page {
   padding: 48rpx;
   box-sizing: border-box;
   text-align: center;
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 248, 243, 0.82);
   backdrop-filter: blur(4rpx);
 }
 .go-title {

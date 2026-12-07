@@ -188,7 +188,7 @@
   padding: 12rpx 24rpx;
   border-radius: 16rpx;
   margin: 6rpx;
-  background: #FFF;
+  background: #FFF8F3;
   border: 2rpx solid transparent;
   box-shadow: 0 2rpx 8rpx rgba(0,0,0,.04);
   transition: transform .12s ease, opacity .12s ease, background .12s ease, color .12s ease, box-shadow .12s ease;

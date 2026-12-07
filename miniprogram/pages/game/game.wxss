@@ -7,11 +7,11 @@
 }
 
 .card {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 28rpx;
   padding: 24rpx;
   margin-bottom: 20rpx;
-  box-shadow: 0 4rpx 16rpx rgba(191, 166, 154, 0.12);
+  box-shadow: 0 4rpx 16rpx rgba(198, 150, 140, 0.15);
   border: 2rpx solid rgba(255, 235, 237, 0.8);
   box-sizing: border-box;
 }
@@ -19,7 +19,7 @@
 /* ================= 游戏大厅列表样式（紧凑现代卡片） ================= */
 .lobby-header {
   padding: 24rpx 24rpx 22rpx;
-  background: linear-gradient(135deg, #FFFFFF 0%, #FFF8FA 100%);
+  background: linear-gradient(135deg, #FFF8F3 0%, #FFEFF3 100%);
   border: 2rpx solid #FFDCE5;
   margin-bottom: 18rpx;
 }

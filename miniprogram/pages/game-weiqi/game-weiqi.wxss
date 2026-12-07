@@ -86,7 +86,7 @@
   margin-bottom: 16rpx;
 }
 .gb-size-option {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border: 2rpx solid #F2DCE3;
   border-radius: 16rpx;
   padding: 12rpx 28rpx;

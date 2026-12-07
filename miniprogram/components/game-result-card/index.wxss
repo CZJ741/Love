@@ -1,5 +1,5 @@
 .gr-card {
-  background: linear-gradient(135deg, #FFFFFF 0%, #FFF6F8 100%);
+  background: linear-gradient(135deg, #FFF8F3 0%, #FFF2F5 100%);
   border: 2rpx solid #FFDCE5;
   border-radius: 28rpx;
   padding: 28rpx 24rpx;

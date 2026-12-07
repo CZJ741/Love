@@ -170,7 +170,7 @@
   font-weight: 700;
 }
 .gb-btn-ghost {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 250, 246, 0.92);
   color: #7A604D;
   border: 2rpx solid #F2DCE3;
 }

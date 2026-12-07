@@ -70,7 +70,7 @@
 }
 
 .qz-card {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 28rpx;
   padding: 32rpx 28rpx;
   box-shadow: 0 6rpx 20rpx rgba(191, 166, 154, 0.14);
@@ -151,7 +151,7 @@
   box-shadow: none;
 }
 .qz-btn-ghost {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 250, 246, 0.92);
   color: #7A604D;
   border: 2rpx solid #F2DCE3;
 }
@@ -160,7 +160,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: linear-gradient(135deg, #FFFFFF 0%, #FFF3F6 100%);
+  background: linear-gradient(135deg, #FFF8F3 0%, #FFEDF2 100%);
   border: 2rpx solid #FFDCE5;
   border-radius: 28rpx;
   padding: 36rpx 24rpx 30rpx;
@@ -190,7 +190,7 @@
 }
 
 .qz-detail {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 24rpx;
   padding: 8rpx 24rpx;
   margin-bottom: 20rpx;

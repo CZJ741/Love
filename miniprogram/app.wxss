@@ -18,13 +18,13 @@ page {
   overflow-x: hidden;
 }
 
-/* 卡片 */
+/* 卡片：奶油白而非纯白，与粉色页面底形成柔和过渡 */
 .card {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 28rpx;
   padding: 30rpx;
   margin-bottom: 24rpx;
-  box-shadow: 0 8rpx 30rpx rgba(244, 143, 177, 0.08);
+  box-shadow: 0 8rpx 30rpx rgba(226, 132, 164, 0.14), 0 2rpx 6rpx rgba(226, 132, 164, 0.06);
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -64,7 +64,7 @@ page {
   opacity: 0.85;
 }
 
-.btn.secondary { background: #FFF; color: #F48FB1; border: 2rpx solid #B39DDB; box-shadow: none; }
+.btn.secondary { background: #FFF8F3; color: #F48FB1; border: 2rpx solid #B39DDB; box-shadow: none; }
 .btn.secondary:active { background: #FFEBED; border-color: #F48FB1; }
 
 .btn.ghost { background: #FFEBED; color: #F48FB1; box-shadow: none; }
@@ -74,7 +74,7 @@ page {
 .btn:disabled { opacity: .5; box-shadow: none; transform: none; }
 .btn.submit-btn { margin-top: 34rpx; width: 100%; box-sizing: border-box; }
 
-.btn.danger-btn { background: #FFF; color: #E74C3C; border: 2rpx solid #F5B7B1; box-shadow: none; }
+.btn.danger-btn { background: #FFF8F3; color: #E74C3C; border: 2rpx solid #F5B7B1; box-shadow: none; }
 .btn.danger-btn:active { background: #FDEDEC; border-color: #E74C3C; }
 
 /* 数字等宽，滚动更清晰 */
@@ -146,7 +146,7 @@ page {
   max-width: 90vw;
   max-height: 78vh;
   overflow-y: auto;
-  background: #FFF;
+  background: #FFF8F3;
   border-radius: 32rpx;
   padding: 36rpx 32rpx;
   box-shadow: 0 20rpx 60rpx rgba(90, 70, 54, 0.25);

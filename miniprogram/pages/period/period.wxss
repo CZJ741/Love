@@ -89,11 +89,11 @@ page {
 
 /* 暖男贴心指南 */
 .guide-card {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 28rpx;
   padding: 28rpx 24rpx;
   margin-bottom: 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(186, 104, 200, 0.08);
+  box-shadow: 0 4rpx 16rpx rgba(198, 118, 140, 0.13);
 }
 
 .guide-title {
@@ -150,11 +150,11 @@ page {
 
 /* 一键送关怀卡片 */
 .actions-card {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 28rpx;
   padding: 28rpx 24rpx;
   margin-bottom: 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(186, 104, 200, 0.08);
+  box-shadow: 0 4rpx 16rpx rgba(198, 118, 140, 0.13);
 }
 
 .actions-title {
@@ -207,7 +207,7 @@ page {
 
 /* 女生端大仪表卡片 */
 .cycle-dashboard-card {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 32rpx;
   padding: 36rpx 28rpx;
   display: flex;
@@ -219,12 +219,12 @@ page {
 }
 
 .cycle-dashboard-card.during {
-  background: linear-gradient(180deg, #FFFFFF 0%, #FFF5F7 100%);
+  background: linear-gradient(180deg, #FFF8F3 0%, #FFF0F4 100%);
   border-color: #F48FB1;
 }
 
 .cycle-dashboard-card.delayed {
-  background: linear-gradient(180deg, #FFFFFF 0%, #F3FAFE 100%);
+  background: linear-gradient(180deg, #FFF8F3 0%, #F1F9FD 100%);
   border-color: #90CAF9;
 }
 
@@ -297,10 +297,10 @@ page {
 
 /* 历史卡片 */
 .history-card {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 28rpx;
   padding: 28rpx 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(186, 104, 200, 0.08);
+  box-shadow: 0 4rpx 16rpx rgba(198, 118, 140, 0.13);
 }
 
 .hc-header {
@@ -418,7 +418,7 @@ page {
 
 .modal-content {
   width: 100%;
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 36rpx 36rpx 0 0;
   padding: 32rpx 32rpx 60rpx;
   box-sizing: border-box;

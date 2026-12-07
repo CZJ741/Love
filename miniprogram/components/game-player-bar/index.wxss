@@ -47,10 +47,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 28rpx;
   padding: 20rpx 16rpx;
-  box-shadow: 0 4rpx 16rpx rgba(191, 166, 154, 0.12);
+  box-shadow: 0 4rpx 16rpx rgba(198, 150, 140, 0.15);
   border: 2rpx solid rgba(255, 235, 237, 0.8);
   box-sizing: border-box;
 }
@@ -105,7 +105,7 @@
   color: #FFFFFF;
 }
 .gp-white {
-  background: #FFFFFF;
+  background: #FFF8F3;
   color: #333333;
   border: 1rpx solid #BDBDBD;
 }

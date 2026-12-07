@@ -8,9 +8,9 @@
 }
 
 .card {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 28rpx;
-  box-shadow: 0 8rpx 30rpx rgba(244, 143, 177, 0.12);
+  box-shadow: 0 8rpx 30rpx rgba(226, 132, 164, 0.16);
   margin-bottom: 24rpx;
   padding: 24rpx;
   box-sizing: border-box;
@@ -19,7 +19,7 @@
 /* 顶部紧凑型进度卡片 */
 .puzzle-header-card {
   padding: 20rpx 24rpx;
-  background: #FFFFFF;
+  background: #FFF8F3;
   margin-bottom: 20rpx;
 }
 
@@ -93,7 +93,7 @@
 
 /* 今日主题卡片 */
 .theme-card {
-  background: linear-gradient(180deg, #FFFFFF 0%, #FFF8FA 100%);
+  background: linear-gradient(180deg, #FFF8F3 0%, #FFF0F4 100%);
   border-left: 8rpx solid #F48FB1;
   margin-bottom: 20rpx;
   padding: 20rpx 24rpx;
@@ -381,7 +381,7 @@
 .poster-modal {
   width: 100%;
   max-width: 680rpx;
-  background: #FFFFFF;
+  background: #FFF8F3;
   border-radius: 36rpx;
   padding: 30rpx;
   box-sizing: border-box;

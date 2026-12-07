@@ -4,6 +4,20 @@
 基于微信小程序原生框架与微信云开发的双人情侣专属互动空间（“子&然 小窝”），集成积分奖惩激励、约会盲盒、反向合影拼图、食物转盘及恋爱时光轴等功能。
 
 ## 2. 当前进度
+- **本轮改动（2026-11-23）**：情侣定位改为「共享开启后前台持续同步」：
+  - **全局同步器**：新增 `miniprogram/lib/locationShare.js`，`startLocationUpdate` + `onLocationChange` 持续取点，另有 30 秒 `getLocation` 兜底；罗盘也由它统一驱动（页面只订阅，避免两边互相 `stopCompass`）；
+  - **生命周期**：`app.js` `onShow` 恢复同步、`onHide` 停止（不申请后台定位）；开关状态缓存在本地 `locationShareEnabled`，启动时 `init()` 恢复；
+  - **节流**：新增 `miniprogram/utils/locationSync.js` + `cloudfunctions/api/locationRules.js` 同口径纯函数——移动 < 20 米、朝向变化 < 15°、距上次上报 < 2 分钟则不写库；朝向连续变化时最多每 10 秒单独上报一次；
+  - **页面**：定位页删除自有的上报逻辑改为调用同步器；新增 10 秒轮询拉取对方位置，停留期间双方移动互相可见；
+  - **配置**：`app.json` 补 `requiredPrivateInfos: ["getLocation", "startLocationUpdate", "onLocationChange"]`（缺失会导致真机定位直接失败）；
+  - **单测**：新增 `tests/locationSync.test.js` 10 项通过，全量 91 项无回归；
+  - **部署与配置**：需重新上传 `cloudfunctions/api`；需在微信公众平台「开发管理 → 接口设置」申请「获取当前的地理位置」（零代码配置）。
+- **本轮改动（2026-11-23）**：未互动降温扣分改为分档 + 50 分保底：
+  - **分值**：未互动第 3~19 天每天各扣 10 分，第 20 天起每天各扣 20 分（原为固定 5 分/天）；单次结算仍最多累计 7 天，跨档时按天分段累计（如第 19、20 天两天合计 30 分）；
+  - **保底**：每人余额最低保留 50 分，余额不足 50 分的当天不再扣；双方都到保底时返回 `decayed: false`，前端不再每天弹窗；
+  - **分层**：新增 `cloudfunctions/api/decayRules.js`（纯函数：宽限期判断、分档日费率、跨档累计、单次上限、可扣余额），`decay.js` 只保留查数据/加锁/写流水；
+  - **单测**：新增 `tests/decayRules.test.js` 11 项全部通过；全量 81 项 + mockFlow 26 项 + 转盘 14 项无回归；
+  - **部署**：涉及云函数，需重新上传 `cloudfunctions/api`。
 - **正在做的任务**：重构「双人游戏大厅」——删除中国象棋与国际象棋，保留五子棋/围棋，引入翻牌配对与默契问答两款轻量休闲游戏，并把所有对局改成「大厅 + 4 个独立对局页 + 请求-同意」架构：
   - **规则引擎与 I/O 解耦**：新增 `cloudfunctions/api/game/rules/`（`gobangRules.js` / `weiqiRules.js` / `matchRules.js` / `quizRules.js`），纯函数、不依赖 `wx-server-sdk`，可直接跑单测；
   - **统一对局 schema**：`status: waiting|playing|finished|draw`、`winner: player1|player2|draw`、`currentTurn`、`blackRole`、`round`、`pendingRequest`、`seriesRecorded`；
@@ -11,14 +25,14 @@
   - **服务端裁剪视图**：`buildPublicGame` 不下发翻牌未揭晓的牌面、问答的正确答案与对方未揭晓的答案，防抓包作弊；
   - **系列赛**：`game_series` 记录比分/连胜；**游戏不产出也不转移情侣积分**（原「愿赌服输」送分已整块删除）；
   - **导航**：首页「双人游戏大厅」入口带「N 步待走」角标，大厅按服务端返回的状态文案渲染四张卡片。
-- **本轮同时完成**：「今天吃什么」转盘改为房间内双人共享——清单与抽奖结果都存云端（`food_wheels` 集合，每房间一条，`_id` 直接用 roomId），服务端随机定结果，弹窗打开期间 2 秒轮询同步；老用户本地 `custom_food_list` 在首次打开时一次性迁移上云。
-- **完成到哪一步**：云函数 `cloudfunctions/api/game/` 目录与前端 `pages/game`（大厅）、`pages/game-gobang`、`pages/game-weiqi`、`pages/game-match`、`pages/game-quiz` 已全部完成；`game.js`（旧 1186 行含象棋规则）已删除；单测 17 项 + 端到端 mock 26 项 + 转盘 20 项全部通过。
+- **本轮同时完成**：「今天吃什么」转盘——**只共享食物清单**（`food_wheels` 集合，每房间一条，`_id` 直接用 roomId）；抽奖随机与转动动画均在本机完成，不落库、不同步、无轮询。
+- **完成到哪一步**：云函数 `cloudfunctions/api/game/` 目录与前端 `pages/game`（大厅）、`pages/game-gobang`、`pages/game-weiqi`、`pages/game-match`、`pages/game-quiz` 已全部完成；`game.js`（旧 1186 行含象棋规则）已删除；单测 17 项 + 端到端 mock 26 项 + 转盘 14 项全部通过。
 - **下一步该做什么**：
-  0. **必须先重新部署 `cloudfunctions/api`**：本轮新增 `foodWheel.js` 与 `food_wheels` 集合，删除了 `gameSendReward` 路由，未部署则转盘会报「未知操作」、对局页仍在等已删除的送分接口；
-  1. 在微信开发者工具中重新上传并部署 `cloudfunctions/api` 云函数（`index.js` 路由已变更：移除 `gameToggleFreeMode`、`gameSendReward`，新增 `gameResolveRequest` / `gameMatchFlip` / `gameQuizSubmit` / `foodWheelGet` / `foodWheelSpin` / `foodWheelAddItem` / `foodWheelRenameItem` / `foodWheelRemoveItem`）；
+  0. **必须先重新部署 `cloudfunctions/api`**：本轮删除了 `gameSendReward` 与 `foodWheelSpin` 路由，未部署则对局页仍在等已删除的送分接口；
+  1. 在微信开发者工具中重新上传并部署 `cloudfunctions/api` 云函数（`index.js` 路由已变更：移除 `gameToggleFreeMode`、`gameSendReward`、`foodWheelSpin`，新增 `gameResolveRequest` / `gameMatchFlip` / `gameQuizSubmit` / `foodWheelGet` / `foodWheelAddItem` / `foodWheelRenameItem` / `foodWheelRemoveItem`）；
   2. 控制台清理旧对局数据（**零代码**）：云开发控制台 → 数据库 → `board_games` 集合，按 `gameType` 删除 `xiangqi` 与 `chess` 的文档；
   3. 首次部署后进入任意一款游戏各走一步，确认 `game_series` 集合自动创建；打开「今天吃啥」转一次，确认 `food_wheels` 集合自动创建；
-  4. 真机双端验证：①请求-同意悔棋；②对局结束后不再出现「愿赌服输」按钮；③A 端转盘转动 → B 端 2 秒内自动转到同一结果。
+  4. 真机双端验证：①请求-同意悔棋；②对局结束后不再出现「愿赌服输」按钮；③A 端转盘转动只在自己手机上转，B 端转盘动画与结果不受影响；④任一方改清单后另一方重新打开转盘能看到新清单。
 - **已知阻塞**：无。
 - **未做但已评估**：「轮到你」订阅消息推送需要在小程序后台配置模板 ID，属零代码配置项，本轮只做了首页角标 + 大厅状态提示。
 
@@ -52,7 +66,8 @@
 | **棋类对局（五子棋/围棋）** | `cloudfunctions/api/game/stone.js` + `pages/game-gobang`、`pages/game-weiqi` | 落子、停一手、认输、悔棋（请求-同意）、数子结算 | `gameStoneMove`, `gamePass`, `gameResign`, `gameUndo` |
 | **休闲对局（翻牌/问答）** | `cloudfunctions/api/game/casual.js` + `pages/game-match`、`pages/game-quiz` | 轮流翻牌配对、各自作答后揭晓一致率 | `gameMatchFlip`, `gameQuizSubmit` |
 | **对局生命周期** | `cloudfunctions/api/game/lifecycle.js` | 开局/应战、重开、请求处理、系列赛（不含积分） | `gameGet`, `gameReset`, `gameResolveRequest` |
-| **今天吃什么** | `cloudfunctions/api/foodWheel.js` + `pages/home` 转盘弹窗 | 房间共享的食物清单与抽奖结果，服务端随机 | `foodWheelGet`, `foodWheelSpin`, `foodWheelAddItem`, `foodWheelRenameItem`, `foodWheelRemoveItem` |
+| **今天吃什么** | `cloudfunctions/api/foodWheel.js` + `pages/home` 转盘弹窗 | 房间共享的食物清单；抽奖随机与动画在本机完成 | `foodWheelGet`, `foodWheelAddItem`, `foodWheelRenameItem`, `foodWheelRemoveItem` |
+| **小金库（双人记账）** | `cloudfunctions/api/billing/summary.js`（纯计算）+ `billing/index.js`（I/O）+ `pages/billing` | 按月记录支出，只区分谁付的与平摊/请客标签，不做差额与结清 | `billing_get`, `billing_add`, `billing_delete` |
 | **游戏规则引擎** | `cloudfunctions/api/game/rules/` | 纯函数规则（无 I/O，可单测） | `checkWin`, `applyMove`, `flip`, `scoreRound` |
 | **对局会话与展示** | `miniprogram/utils/gameSession.js`、`miniprogram/utils/gameDisplay.js`、`miniprogram/utils/chessBoard.js` | 加载/watch/轮询兜底/动作提交与 payload 净化；结果文案纯函数；棋盘坐标与翻转 | `createGameSession`, `sanitize`, `resultCard`, `toDisplayBoard`, `starPoints` |
 
@@ -66,13 +81,61 @@
   - 页面命名采用全小写短横线或单动词（如 `tx-history`、`datebox`）。
   - CSS 布局尺寸统一使用 `rpx`。
 - **测试命令**：
-  - `node --test tests/gameRules.test.js`（游戏规则引擎，17 项：五子棋胜负、围棋提子/禁自杀/打劫/数子、翻牌配对与换手、问答计分）；
+  - `node --test tests/gameRules.test.js`（游戏规则引擎，19 项：五子棋胜负、围棋提子/禁自杀/打劫/数子、翻牌配对与换手、问答题库 50 题与抽题去重/避开上轮/计分）；
   - `node --test tests/petGame.test.js`（萌宠接金币纯逻辑引擎单测）；
-  - `node tests/foodWheel.test.js`（今天吃什么共享转盘，20 项：默认清单播种、双人共享同一文档、本地清单迁移、服务端随机、增删改与最少 2 项限制）；
+  - `node tests/foodWheel.test.js`（今天吃什么共享清单，14 项：默认清单播种、双人共享同一文档、本地清单迁移、出参只有清单、云端无转动接口、文档不存结果、增删改与最少 2 项限制）；
+  - `node --test tests/txMerge.test.js`（首页降温流水合并，10 项：双方合并、金额求和、单人触底、非降温、不同日、同接收人、顺序、ISO 时间、脏数据）；
   - `node tests/mockFlow.js`（内存假 db 驱动真实云函数 handler 的端到端演练，26 项断言，不连真库）；
   - 其余交互依赖微信开发者工具调试器与真机预览。
 
 ## 6. 最近改动记录
+- **2026-12-02**：首页「积分变动」合并降温流水：
+  - **问题**：未互动降温结算会给双方各写一条流水，首页列表并排出现两条内容近乎相同的记录；
+  - **做法**：新增纯函数 `miniprogram/utils/txMerge.js`（`mergeDecayRows`），把同为 `decay`、接收人不同、写入时间相差 60 秒内的两条流水合成一条——接收人显示「小A → 小B」、时间取较新一条；两人扣分相同时只在行尾显示一个数额（即每人扣的分，如 `-10`），扣分不同（一方触底保底）时把各自数额标在名字后面（如 `→ 小A -20 → 小B -5`），行尾不再重复显示合计；详情弹窗同步显示「-10（每人）」或两人各自数额；
+  - **范围**：只在首页 `onTxRefresh` 合并后取最近 5 条，点开的详情弹窗自然显示合并结果；历史页 `tx-history` 仍保留逐人明细；
+  - **单测**：新增 `tests/txMerge.test.js` 10 项（合并、双方姓名、同额只显示一个、不同额各自标注、单人触底、非降温、不同日、同接收人、顺序、ISO 时间、脏数据）全部通过。纯前端改动，无需部署云函数。
+- **2026-11-13**：时间轴「对方发了新帖」小红点：
+  - **提示口径**：只有对方发了新帖才在底部「时间轴」tab 图标右上角亮红点；自己的帖子、评论、改稿都不亮（按需求收敛为「仅新帖」）；
+  - **判断方式**：本地记一份「已见帖子 id」清单（`momentsSeenIds`），用 id 而不是时间判断——日记支持补记旧日期，时间戳会插进历史里，只有 id 能可靠说明「这条我没见过」；
+  - **数据来源**：`realtime.js` 新增 `moments` 集合的 watch（只发 `moments-live` 事件给红点模块，不改动页面列表渲染路径），云函数 `listMoments` 拉到的完整列表作兜底；不额外增加接口；
+  - **已读时机**：进入时间轴页面即全部标为已读并清红点，停留期间对方的新帖直接算已读；首次使用以当时已拉到的完整列表建基准，历史帖子不会被误标未读；
+  - **分层**：纯函数 `utils/momentsUnread.js`（`hasUnseen / mergeSeen / baselineSeen`）+ 状态与红点 API `lib/momentsBadge.js`（`init / refresh / markRead / setViewing`）；`app.js`、`index.js` 启动时 `init()`，首页/任务/我三个 tab 页 `onShow` 补一次 `refresh()`；
+  - **测试**：新增 `tests/momentsUnread.test.js` 9 项（只算对方、自己的不亮、补记旧帖也算、空列表与未知身份、脏数据忽略、去重与上限截断、首次基准、基准后新帖）。纯前端改动，**无需部署云函数**。
+- **2026-11-13**：桌宠闲聊语录加时段确认，避免白天冒出夜里的话：
+  - **拆分语录池**：语录从组件内联数组抽到 `miniprogram/utils/petQuotes.js`（纯函数、不依赖 `wx`、随机数可注入），分「随时可说」与「限时段」两类；限时段的用 `{ startHour, endHour, lines }` 表配置，不写 if-else 链；
+  - **时段口径**：「晚安要记得说哦…」限 21:00–06:00，「我看到有人半夜不睡…」限 23:00–06:00；`isHourInWindow()` 支持跨零点区间（左闭右开），「等你回家的时候…」按需求保持全天不限；
+  - **抽词逻辑**：`pickChatQuote(hour, rng)` 只在「通用 + 当前时段命中」的合集里随机；状态提醒（生病/饥饿/脏/困/心情差）优先级不变，仍压过闲聊；
+  - **测试**：新增 `tests/petQuotes.test.js` 9 项（区间边界、跨零点、白天不出夜间台词、各时段命中），与 `tests/petGame.test.js` 合计 26 项通过。纯前端改动，无需部署云函数。
+- **2026-11-12**：桌宠语录支持显示对方昵称：
+  - **占位符替换**：语录里凡是称呼对方的地方改用 `{ta}` 占位，气泡统一经 `_withPartnerName()` 渲染时替换；取不到昵称时兜底为「TA」（打招呼兜底为「主人」），不会出现空字或 undefined；
+  - **涉及语录**：「歪头看着你：今天有想{ta}吗？」「别老盯着手机啦，看看我，也看看{ta}」，以及 6~9 点的早安问候「早安{ta}！小狗摇着尾巴向你问好~」；
+  - **昵称来源**：组件新增 `partnerName` 属性；首页复用已有的 `partner.nickname`（未入住时传空串）；宠物页云端 `petGet` 本就返回 `partner`，此前页面没接，现在存入 `data.partner` 再下发；
+  - **边界**：伴侣未入住 / 昵称为空 / 语录不含占位符时均原样显示。纯前端改动，无需部署云函数。
+- **2026-11-12**：桌宠点击闲聊语录由 5 条扩到 15 条（新增 10 条，均为双人视角，不含说教与规则说明）；语录池在 `components/live2d-pet/index.js` 的 `onPetTap` 内，状态不佳时仍优先说状态提醒，闲聊只在不舒服时让位。纯前端改动，无需部署云函数。
+- **2026-11-12**：收敛界面纯白比例，卡片/弹窗统一改暖奶白：
+  - **色阶**：主卡片与面板统一 `#FFF8F3`（暖奶白，替代原 `#FFFFFF`），弹窗/抽屉同色，次级小块 `#FFF4ED`，页面底仍为 `#FFEBED`；底部 tabBar 背景由纯白改 `#FFF8F3`；
+  - **保留纯白的位置**：白色文字、头像白圈与白描边、棋子高光（`radial-gradient` 白点）、萌宠小狗腹部与爪垫、合影拼图的白色胶带与爱心、游戏大厅黑白方标识——这些是必要高光，去掉会发灰发脏；
+  - **阴影加深补偿**：底色变暖后卡片容易"浮不起来"，粉调阴影统一加深（`rgba(244,143,177,0.08)`→`rgba(226,132,164,0.14)`、`rgba(191,166,154,0.12)`→`rgba(198,150,140,0.15)`、`rgba(186,104,200,0.08)`→`rgba(198,118,140,0.13)`）；
+  - **半透明白面板**：萌宠的返回胶囊、伴侣动态浮条、属性气泡、圆形功能浮标与局内名称条由 `rgba(255,255,255,x)` 改为 `rgba(255,248,243,x)`；场景云朵、窗云、地毯虚线等装饰元素保持纯白。
+  - **范围**：约 16 个 wxss + `app.json`，纯前端，无需部署云函数。
+- **2026-11-12**：默契问答题库从 20 题扩到 50 题（新增 30 题，全部情侣视角、四选项、id 与题干不重复）；每轮仍随机抽 5 题，抢答与计分逻辑不变。`tests/gameRules.test.js` 增加「题库 50 题、题目与选项不重复」「抽题不重复」「避开上轮题目」3 项断言，共 19 项通过。注意：`pickQuestions` 的 `excludeIds`（避开上一轮题目）目前调用方没有传值，`lastRoundIds` 只落了库没被使用；如需要连续多轮不撞题，需在 `applyReset` 里把 `gameDoc.lastRoundIds` 传进 `initialPayload`。**仅改动云函数规则文件与单测，需重新部署 `cloudfunctions/api`。**
+- **2026-11-12**：修复往年今日卡片评论乱码：该入口走的是独立分支，只带了时间文案、没走评论的展示处理，导致评论头像的云存储 `fileID`（`cloud://...`）被当普通文字直接渲染；现把评论展示信息与详情数据装配抽成 `_buildComments(m, me, partner)` / `_buildDetailItem(m)` 两个方法，普通卡片、列表预览、往年今日三处共用同一套逻辑。仅前端改动，无需部署云函数。
+- **2026-11-12**：食物转盘收敛为「只共享清单」：
+  - **保留同步**：食物清单仍存云端 `food_wheels`（每房间一条），任一方的增删改对双方可见；
+  - **删除同步**：移除 `foodWheelSpin` 云端路由与 `result` 落库；抽奖改为本机随机 + 本机动画，不再上云、不再轮询（删除 `startFoodPolling` / `stopFoodPolling` 及 2 秒定时器），也不再显示「TA 抽的」；`foodWheelGet` 出参只剩 `items`，不再附带 `result` 与 `partner`；
+  - **前端清理**：删除 `wheelResultBy`、`_foodFirstLoad`、`_foodResultAt`、`foodResultBy()` 及 `.srb-by` 样式；转盘打开只拉一次清单，结果区仅显示本机抽中的食物；
+  - **单测**：`tests/foodWheel.test.js` 调整为 14 项（新增「云端无转动接口」「文档不存抽奖结果」「出参只有清单」断言）。
+  - **部署**：删除了 `foodWheelSpin` 路由，需重新上传 `cloudfunctions/api`。
+- **2026-11-12**：重做小金库为「双人记账本」，去掉对账链路：
+  - **删除**：差额卡片（待收款/待付款/两清）、待结明细面板、结算记录折叠区、一键结清与撤销结清、共同钱包支付方、垫付/代付概念、`billing_settle` / `billing_settle_undo` 两个云端路由与 `settle_records` 自动建表；历史 `settle_records` 数据保留但不再读取；
+  - **保留**：金额、6 个消费分类、谁付的（我 / TA）、结算方式（AA平摊 / 请客，纯标签不参与计算）、日期、备注；
+  - **分层重构**：`cloudfunctions/api/billing.js` 拆为 `billing/summary.js`（纯函数：月份区间、金额换算、付款人视角汇总、分类占比、账单展示结构，无 I/O）与 `billing/index.js`（鉴权 + 读写），新增 `tests/billing.test.js` 15 项单测全部通过；
+  - **前端**：页面顶部改为「总支出 / 我付 / TA付」两格 + 分类占比色带，明细行只留付款人与平摊/请客标签；首页入口与标题从「小金库AA」改为「小金库」，副标题改为「双人记账」。
+  - **部署**：改动涉及云函数目录结构与路由，需重新上传 `cloudfunctions/api`。
+- **2026-11-12**：时间轴评论支持换行：详情评论正文保留换行显示，卡片预览由单行省略改为最多两行折行省略，评论输入框由单行改为可自动长高的多行输入（最高 180rpx 内滚动），发送仍走右侧按钮。仅前端改动，无需部署云函数。
+- **2026-11-12**：修复小金库金额占位字穿透，消费分类「电影娱乐」改为「交通出行」：
+  - **占位字穿透**：记账弹窗原先靠 `visibility: hidden` + `opacity: 0` 隐藏，微信原生输入组件的占位提示（`0.00`）不受这两个属性影响，会浮在首页之上；改为 `wx:if="{{showAddModal}}"` 控制渲染，并删除已无用的 `.modal-mask.show` 规则；
+  - **分类替换**：前端分类选项、图标（🚕）与配色改为 `transport`；云端 `CATEGORY_LABELS` 同步替换，旧 `movie` 账单通过 `LEGACY_CATEGORY_LABELS` 继续显示「电影娱乐」，历史数据不改写、不再允许新账单选用该分类。**此改动涉及 `cloudfunctions/api/billing.js`，需重新部署云函数**。
 - **2026-11-11**：去掉游戏积分收益，「今天吃什么」改为房间内双人同步：
   - **删除「愿赌服输」**：游戏不再产出也不转移情侣积分。移除云函数 `gameSendReward`（含 `earn`/`deductUser` 调用）、路由、对局文档里的 `rewardSent` 字段、视图里的 `canSendReward`，以及 `game-result-card` 的送分按钮与三个对局页的 `onReward`；单测同步替换为「胜负不影响双方积分」断言；
   - **转盘上云**：新增 `cloudfunctions/api/foodWheel.js` 与 `food_wheels` 集合（每房间一条，文档 `_id` 直接用 `roomId`，避免双方同时首次打开各建一条）。清单与抽奖结果都按房间共享，抽奖改由**服务端**随机决定并落库，双方看到同一个答案；结果记为本次转出者（`byOpenid` / `byName` / `at`）；

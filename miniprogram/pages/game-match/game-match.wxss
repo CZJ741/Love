@@ -61,7 +61,7 @@
   opacity: 0.85;
 }
 .mc-card-open {
-  background: #FFFFFF;
+  background: #FFF8F3;
   border: 3rpx solid #F8BBD0;
 }
 .mc-card-mine {
@@ -87,7 +87,7 @@
   text-align: center;
   font-size: 22rpx;
   color: #7A604D;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 250, 246, 0.88);
   border-radius: 16rpx;
   padding: 14rpx 0;
   margin-bottom: 16rpx;
@@ -108,7 +108,7 @@
   font-weight: 700;
 }
 .mc-btn-ghost {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 250, 246, 0.92);
   color: #7A604D;
   border: 2rpx solid #F2DCE3;
 }
